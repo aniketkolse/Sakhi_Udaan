@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="110" viewBox="0 0 1000 110" role="img" aria-label="Sakhi Udaan design system color palette">
+  <text x="14" y="22" fill="#013126" font-family="'Segoe UI', system-ui, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0.6">DESIGN SYSTEM — MAVEN EVERGREEN EDITORIAL</text>
+  <text x="14" y="40" fill="#028c74" font-family="'Segoe UI', system-ui, sans-serif" font-size="11" opacity="0.75">Forest canopy · jade · mint · linen · pine</text>
+
+  <!-- Swatch 1: Forest Canopy -->
+  <g transform="translate(10, 56)">
+    <rect width="152" height="46" rx="10" fill="#013126"/>
+    <text x="14" y="30" fill="#ede9e3" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="600">Forest Canopy</text>
+    <text x="14" y="50" fill="#58eda2" font-family="'Segoe UI', system-ui, monospace" font-size="12" letter-spacing="0.8">#013126</text>
+    <text x="14" y="66" fill="#ede9e3" font-family="'Segoe UI', system-ui, sans-serif" font-size="10" opacity="0.7">Primary background</text>
+  </g>
+  <!-- Swatch 2: Pine Panel -->
+  <g transform="translate(178, 56)">
+    <rect width="152" height="46" rx="10" fill="#035748"/>
+    <text x="14" y="30" fill="#ede9e3" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="600">Pine Panel</text>
+    <text x="14" y="50" fill="#58eda2" font-family="'Segoe UI', system-ui, monospace" font-size="12" letter-spacing="0.8">#035748</text>
+    <text x="14" y="66" fill="#ede9e3" font-family="'Segoe UI', system-ui, sans-serif" font-size="10" opacity="0.7">Badges · dark chips · borders</text>
+  </g>
+  <!-- Swatch 3: Jade Fill -->
+  <g transform="translate(346, 56)">
+    <rect width="152" height="46" rx="10" fill="#028c74"/>
+    <text x="14" y="30" fill="#013126" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="600">Jade Fill</text>
+    <text x="14" y="50" fill="#013126" font-family="'Segoe UI', system-ui, monospace" font-size="12" letter-spacing="0.8">#028c74</text>
+    <text x="14" y="66" fill="#013126" font-family="'Segoe UI', system-ui, sans-serif" font-size="10" opacity="0.75">Accent green · active states</text>
+  </g>
+  <!-- Swatch 4: Mint Signal -->
+  <g transform="translate(514, 56)">
+    <rect width="152" height="46" rx="10" fill="#58eda2"/>
+    <text x="14" y="30" fill="#013126" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="600">Mint Signal</text>
+    <text x="14" y="50" fill="#013126" font-family="'Segoe UI', system-ui, monospace" font-size="12" letter-spacing="0.8">#58eda2</text>
+    <text x="14" y="66" fill="#013126" font-family="'Segoe UI', system-ui, sans-serif" font-size="10" opacity="0.75">Highlight dot · glow · accents</text>
+  </g>
+  <!-- Swatch 5: Linen -->
+  <g transform="translate(682, 56)">
+    <rect width="152" height="46" rx="10" fill="#ede9e3" stroke="#013126" stroke-opacity="0.12"/>
+    <text x="14" y="30" fill="#013126" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="600">Linen</text>
+    <text x="14" y="50" fill="#013126" font-family="'Segoe UI', system-ui, monospace" font-size="12" letter-spacing="0.8">#ede9e3</text>
+    <text x="14" y="66" fill="#013126" font-family="'Segoe UI', system-ui, sans-serif" font-size="10" opacity="0.75">Warm editorial cream surfaces</text>
+  </g>
+  <!-- Swatch 6: Mint Mist -->
+  <g transform="translate(850, 56)">
+    <rect width="152" height="46" rx="10" fill="#f5fff9" stroke="#013126" stroke-opacity="0.12"/>
+    <text x="14" y="30" fill="#013126" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="600">Mint Mist</text>
+    <text x="14" y="50" fill="#013126" font-family="'Segoe UI', system-ui, monospace" font-size="12" letter-spacing="0.8">#f5fff9</text>
+    <text x="14" y="66" fill="#013126" font-family="'Segoe UI', system-ui, sans-serif" font-size="10" opacity="0.75">Background wash · light panels</text>
+  </g>
+</svg>

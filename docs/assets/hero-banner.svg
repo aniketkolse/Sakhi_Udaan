@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-label="Sakhi Udaan — Continuity of Care &amp; Rural Opportunity">
+  <defs>
+    <radialGradient id="glow" cx="82%" cy="22%" r="70%">
+      <stop offset="0%" stop-color="#028c74" stop-opacity="0.30"/>
+      <stop offset="55%" stop-color="#013126" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#013126" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="leafgrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#028c74" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#58eda2" stop-opacity="0.35"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background card -->
+  <rect width="1280" height="360" fill="#013126" rx="26"/>
+  <!-- Subtle radial glow -->
+  <circle cx="1140" cy="70" r="320" fill="url(#glow)"/>
+
+  <!-- Rising wing-and-leaf motif (bottom-right, geometric) -->
+  <path d="M 960 352 Q 1030 280 1100 200 Q 1160 150 1220 135" fill="none" stroke="#ede9e3" stroke-opacity="0.09" stroke-width="16" stroke-linecap="round"/>
+  <path d="M 1010 352 Q 1080 270 1150 185 Q 1205 140 1265 125" fill="none" stroke="url(#leafgrad)" stroke-width="11" stroke-linecap="round"/>
+  <path d="M 915 358 Q 965 305 1005 250 Q 1045 200 1080 175" fill="none" stroke="#ede9e3" stroke-opacity="0.07" stroke-width="13" stroke-linecap="round"/>
+  <circle cx="1200" cy="132" r="5" fill="#58eda2"/>
+  <circle cx="1135" cy="188" r="4" fill="#ede9e3" opacity="0.6"/>
+  <circle cx="1060" cy="240" r="3.5" fill="#58eda2" opacity="0.7"/>
+
+  <!-- Kicker -->
+  <text x="105" y="102" fill="#58eda2" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="600" letter-spacing="4.2" opacity="0.85">PUNE HACKS BY NERDS ROOM  ·  PS 02</text>
+
+  <!-- Title: Sakhi (light sans white) + Udaan (italic serif mint) -->
+  <text x="105" y="150" fill="#ffffff" font-family="'Segoe UI', system-ui, sans-serif" font-size="54" font-weight="300" letter-spacing="1.6">Sakhi</text>
+  <text x="105" y="212" fill="#58eda2" font-family="Georgia, serif" font-size="58" font-style="italic" font-weight="400">Udaan</text>
+
+  <!-- Subtitle -->
+  <text x="105" y="250" fill="#ede9e3" font-family="'Segoe UI', system-ui, sans-serif" font-size="19" font-weight="400" opacity="0.92">Continuity of Care &amp; Rural Opportunity</text>
+
+  <!-- Bottom pill tags -->
+  <g transform="translate(105, 296)">
+    <rect x="0" y="0" width="256" height="36" rx="18" fill="#035748" stroke="#028c74" stroke-opacity="0.55"/>
+    <circle cx="18" cy="18" r="5" fill="#58eda2"/>
+    <text x="32" y="24" fill="#ede9e3" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="500">Voice-First · EN  MR  HI</text>
+  </g>
+  <g transform="translate(385, 296)">
+    <rect x="0" y="0" width="214" height="36" rx="18" fill="#035748" stroke="#028c74" stroke-opacity="0.55"/>
+    <circle cx="18" cy="18" r="5" fill="#58eda2"/>
+    <text x="32" y="24" fill="#ede9e3" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="500">Zero-Knowledge Privacy</text>
+  </g>
+  <g transform="translate(623, 296)">
+    <rect x="0" y="0" width="242" height="36" rx="18" fill="#035748" stroke="#028c74" stroke-opacity="0.55"/>
+    <circle cx="18" cy="18" r="5" fill="#58eda2"/>
+    <text x="32" y="24" fill="#ede9e3" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="500">Non-Diagnostic AI Shield</text>
+  </g>
+</svg>
