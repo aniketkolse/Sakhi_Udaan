@@ -346,20 +346,24 @@ export function AuthScreen({
       role="dialog"
       aria-modal="true"
       aria-label="Sakhi Udaan Sign In"
-      className="fixed inset-0 z-50 bg-[#013126]/52 backdrop-blur-md flex items-start sm:items-center justify-center p-3 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#02130f]/75 backdrop-blur-xl flex items-start sm:items-center justify-center p-3 sm:p-6 overflow-y-auto"
     >
-      {/* Centered Glassmorphic Editorial Dialog */}
-      <div className="w-full max-w-[940px] my-auto rounded-[12px] overflow-hidden border border-[#ede9e3]/30 bg-[#013126]/92 backdrop-blur-xl text-[#ede9e3] shadow-[0_24px_64px_rgba(1,49,38,0.42)] flex flex-col max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-48px)]">
-        {/* Compact Top Dialog Utility Bar */}
-        <header className="w-full border-b border-[#ede9e3]/15 bg-[#013126]/85 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+      {/* Luxurious editorial dialog — deep emerald shell with light-green accents */}
+      <div className="relative w-full max-w-[880px] my-auto rounded-[18px] overflow-hidden border border-[#58eda2]/25 bg-[#013126] text-[#eafff4] shadow-[0_40px_110px_-28px_rgba(0,0,0,0.72),0_0_0_1px_rgba(88,237,162,0.12)] flex flex-col max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-48px)]">
+        <div
+          className="h-[3px] w-full shrink-0 bg-gradient-to-r from-[#58eda2] via-[#86efac] to-[#58eda2]"
+          aria-hidden="true"
+        />
+        {/* Compact top utility bar */}
+        <header className="w-full border-b border-[#58eda2]/12 bg-[#02241b]/70 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           <BrandLogo variant="footer" language={language} />
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Language Switcher */}
+            {/* Language switcher */}
             <div
               role="group"
               aria-label="Language selector"
-              className="inline-flex items-center border border-[#ede9e3]/25 rounded-[4px] overflow-hidden text-xs font-medium bg-[#013126]"
+              className="inline-flex items-center rounded-full border border-[#58eda2]/25 bg-[#02241b] p-0.5 text-xs font-medium"
             >
               {(
                 [
@@ -373,10 +377,10 @@ export function AuthScreen({
                   type="button"
                   onClick={() => onChangeLanguage(opt.code)}
                   aria-pressed={language === opt.code}
-                  className={`px-2.5 py-1.5 min-h-[36px] transition-calm cursor-pointer ${
+                  className={`px-3 py-1.5 min-h-[32px] rounded-full transition-calm cursor-pointer ${
                     language === opt.code
-                      ? 'bg-[#58eda2] text-[#013126] font-semibold'
-                      : 'text-[#ede9e3]/85 hover:bg-[#035748]'
+                      ? 'bg-[#58eda2] text-[#013126] font-semibold shadow-[0_2px_10px_rgba(88,237,162,0.35)]'
+                      : 'text-[#eafff4]/80 hover:text-[#eafff4]'
                   }`}
                 >
                   {opt.label}
@@ -387,9 +391,9 @@ export function AuthScreen({
             <button
               type="button"
               onClick={() => setShowHelplines(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[4px] bg-[#035748] text-[#ede9e3] border border-[#58eda2]/30 text-xs font-medium hover:bg-[#028c74] transition-calm cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-full bg-[#035748]/70 text-[#d9ffe9] border border-[#58eda2]/30 text-xs font-medium hover:bg-[#035748] transition-calm cursor-pointer"
             >
-              <Phone className="w-3.5 h-3.5 text-[#58eda2]" aria-hidden="true" />
+              <Phone className="w-3.5 h-3.5 text-[#86efac]" aria-hidden="true" />
               <span className="hidden sm:inline">{c.helplineBtn}</span>
               <span className="sm:hidden">112 / 181 / 14416</span>
             </button>
@@ -397,7 +401,7 @@ export function AuthScreen({
             <button
               type="button"
               onClick={onQuickHide}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[4px] border border-[#ede9e3]/25 text-[#ede9e3] text-xs font-medium hover:bg-[#ede9e3] hover:text-[#013126] transition-calm cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-full border border-[#eafff4]/20 text-[#eafff4] text-xs font-medium hover:bg-[#eafff4] hover:text-[#013126] transition-calm cursor-pointer"
             >
               <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{c.quickHideLabel}</span>
@@ -407,66 +411,70 @@ export function AuthScreen({
 
         {/* Scrollable Two-Column Dialog Body (Form First on Mobile) */}
         <div className="overflow-y-auto flex-1 grid grid-cols-1 lg:grid-cols-12">
-          {/* Left Panel: Forest Canopy Editorial & Trust Assurances */}
-          <aside className="order-2 lg:order-1 lg:col-span-5 bg-[#035748]/55 border-t lg:border-t-0 lg:border-r border-[#ede9e3]/12 p-5 sm:p-7 flex flex-col justify-between gap-5">
-            <div className="space-y-3.5">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#035748] border border-[#58eda2]/30 text-[11px] font-semibold uppercase tracking-wider text-[#58eda2]">
+          {/* Left Panel: deep emerald editorial panel with light-green accents */}
+          <aside className="relative order-2 lg:order-1 lg:col-span-5 overflow-hidden border-t lg:border-t-0 lg:border-r border-[#58eda2]/15 bg-gradient-to-b from-[#02463a] via-[#013126] to-[#012219] p-5 sm:p-7 flex flex-col justify-between gap-5">
+            <div
+              className="pointer-events-none absolute -top-20 -right-16 h-48 w-48 rounded-full bg-[#86efac]/12 blur-3xl"
+              aria-hidden="true"
+            />
+            <div className="relative space-y-3.5">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#86efac]/12 border border-[#86efac]/30 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b7ffd2]">
                 <Lock className="w-3 h-3" aria-hidden="true" />
                 <span>{c.eyebrow}</span>
               </div>
 
-              <h1 className="text-[24px] sm:text-[30px] font-light leading-[1.14] text-[#ede9e3]">
+              <h1 className="text-[23px] sm:text-[29px] font-light leading-[1.16] tracking-[-0.01em] text-[#f2fff9]">
                 {c.headlineStart}
-                <span className="editorial-accent text-[#58eda2]">{c.headlineAccent}</span>
+                <span className="editorial-accent italic text-[#a9f7c6]">{c.headlineAccent}</span>
                 {c.headlineEnd}
               </h1>
 
-              <p className="text-sm text-[#ede9e3]/82 leading-relaxed">{c.subcopy}</p>
+              <p className="text-[13px] text-[#d7f2e6]/80 leading-relaxed">{c.subcopy}</p>
             </div>
 
-            <ul className="space-y-3.5 pt-2 border-t border-[#ede9e3]/12">
+            <ul className="relative space-y-3 pt-3.5 border-t border-[#86efac]/18">
               <li className="flex items-start gap-3">
-                <ShieldCheck className="w-4 h-4 text-[#58eda2] shrink-0 mt-0.5" aria-hidden="true" />
+                <ShieldCheck className="w-4 h-4 text-[#a9f7c6] shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="space-y-0.5">
-                  <p className="text-sm font-medium text-[#ede9e3]">{c.trust1Title}</p>
-                  <p className="text-xs text-[#ede9e3]/75 leading-relaxed">{c.trust1Desc}</p>
+                  <p className="text-[13px] font-medium text-[#f2fff9]">{c.trust1Title}</p>
+                  <p className="text-[11.5px] text-[#cfe9dc]/72 leading-relaxed">{c.trust1Desc}</p>
                 </div>
               </li>
               <li className="flex items-start gap-3">
-                <Lock className="w-4 h-4 text-[#58eda2] shrink-0 mt-0.5" aria-hidden="true" />
+                <Lock className="w-4 h-4 text-[#a9f7c6] shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="space-y-0.5">
-                  <p className="text-sm font-medium text-[#ede9e3]">{c.trust2Title}</p>
-                  <p className="text-xs text-[#ede9e3]/75 leading-relaxed">{c.trust2Desc}</p>
+                  <p className="text-[13px] font-medium text-[#f2fff9]">{c.trust2Title}</p>
+                  <p className="text-[11.5px] text-[#cfe9dc]/72 leading-relaxed">{c.trust2Desc}</p>
                 </div>
               </li>
               <li className="flex items-start gap-3">
-                <CheckCircle2 className="w-4 h-4 text-[#58eda2] shrink-0 mt-0.5" aria-hidden="true" />
+                <CheckCircle2 className="w-4 h-4 text-[#a9f7c6] shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="space-y-0.5">
-                  <p className="text-sm font-medium text-[#ede9e3]">{c.trust3Title}</p>
-                  <p className="text-xs text-[#ede9e3]/75 leading-relaxed">{c.trust3Desc}</p>
+                  <p className="text-[13px] font-medium text-[#f2fff9]">{c.trust3Title}</p>
+                  <p className="text-[11.5px] text-[#cfe9dc]/72 leading-relaxed">{c.trust3Desc}</p>
                 </div>
               </li>
             </ul>
           </aside>
 
-          {/* Right Panel: Linen Auth Form Sheet */}
-          <section className="order-1 lg:order-2 lg:col-span-7 bg-[#ede9e3] text-[#013126] p-5 sm:p-7 flex flex-col justify-between gap-5">
-            <div className="space-y-5">
+          {/* Right Panel: light-green auth form sheet */}
+          <section className="order-1 lg:order-2 lg:col-span-7 bg-[#f3fbf6] text-[#013126] p-5 sm:p-7 flex flex-col justify-between gap-5">
+            <div className="space-y-4">
               {/* Sign In / Create Account Tabs */}
               <div
                 role="tablist"
                 aria-label="Account mode"
-                className="grid grid-cols-2 p-1 rounded-[4px] bg-[#e7e0d7] border border-[#013126]/12"
+                className="grid grid-cols-2 p-1 rounded-full bg-[#e2f3e9] border border-[#028c74]/14"
               >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={mode === 'login'}
                   onClick={() => switchMode('login')}
-                  className={`min-h-[44px] rounded-[4px] text-sm font-medium transition-calm cursor-pointer ${
+                  className={`min-h-[40px] rounded-full text-[13px] font-medium transition-calm cursor-pointer ${
                     mode === 'login'
-                      ? 'bg-[#013126] text-[#ede9e3]'
-                      : 'text-[#013126]/80 hover:text-[#013126]'
+                      ? 'bg-[#013126] text-[#d9ffe9] shadow-[0_6px_16px_-8px_rgba(1,49,38,0.7)]'
+                      : 'text-[#013126]/70 hover:text-[#013126]'
                   }`}
                 >
                   {c.tabSignIn}
@@ -476,10 +484,10 @@ export function AuthScreen({
                   role="tab"
                   aria-selected={mode === 'register'}
                   onClick={() => switchMode('register')}
-                  className={`min-h-[44px] rounded-[4px] text-sm font-medium transition-calm cursor-pointer ${
+                  className={`min-h-[40px] rounded-full text-[13px] font-medium transition-calm cursor-pointer ${
                     mode === 'register'
-                      ? 'bg-[#013126] text-[#ede9e3]'
-                      : 'text-[#013126]/80 hover:text-[#013126]'
+                      ? 'bg-[#013126] text-[#d9ffe9] shadow-[0_6px_16px_-8px_rgba(1,49,38,0.7)]'
+                      : 'text-[#013126]/70 hover:text-[#013126]'
                   }`}
                 >
                   {c.tabRegister}
@@ -492,10 +500,10 @@ export function AuthScreen({
                   type="button"
                   onClick={() => switchAuthType('phone')}
                   aria-pressed={authType === 'phone'}
-                  className={`min-h-[44px] px-3 rounded-[4px] border text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-calm cursor-pointer ${
+                  className={`min-h-[40px] px-3 rounded-[10px] border text-[12px] sm:text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-calm cursor-pointer ${
                     authType === 'phone'
-                      ? 'bg-[#035748] text-[#ede9e3] border-[#035748]'
-                      : 'bg-[#e7e0d7]/70 text-[#013126] border-[#013126]/18 hover:bg-[#e7e0d7]'
+                      ? 'bg-[#028c74] text-[#f2fff9] border-[#028c74] shadow-[0_6px_16px_-10px_rgba(2,140,116,0.8)]'
+                      : 'bg-white text-[#013126]/85 border-[#013126]/12 hover:border-[#028c74]/35'
                   }`}
                 >
                   <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -505,10 +513,10 @@ export function AuthScreen({
                   type="button"
                   onClick={() => switchAuthType('username')}
                   aria-pressed={authType === 'username'}
-                  className={`min-h-[44px] px-3 rounded-[4px] border text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-calm cursor-pointer ${
+                  className={`min-h-[40px] px-3 rounded-[10px] border text-[12px] sm:text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-calm cursor-pointer ${
                     authType === 'username'
-                      ? 'bg-[#035748] text-[#ede9e3] border-[#035748]'
-                      : 'bg-[#e7e0d7]/70 text-[#013126] border-[#013126]/18 hover:bg-[#e7e0d7]'
+                      ? 'bg-[#028c74] text-[#f2fff9] border-[#028c74] shadow-[0_6px_16px_-10px_rgba(2,140,116,0.8)]'
+                      : 'bg-white text-[#013126]/85 border-[#013126]/12 hover:border-[#028c74]/35'
                   }`}
                 >
                   <User className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -522,12 +530,12 @@ export function AuthScreen({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="sakhi-auth-phone"
-                      className="block text-xs font-semibold uppercase tracking-wide text-[#013126]/85"
+                      className="block text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#013126]/60"
                     >
                       {c.phoneLabel}
                     </label>
-                    <div className="flex items-stretch rounded-[4px] border border-[#013126]/25 bg-[#f5fff9] focus-within:border-[#028c74] overflow-hidden">
-                      <span className="px-3.5 flex items-center bg-[#e7e0d7] text-[#013126] text-sm font-semibold border-r border-[#013126]/15 select-none">
+                    <div className="flex items-stretch rounded-[10px] border border-[#013126]/12 bg-white shadow-[inset_0_1px_2px_rgba(1,49,38,0.04)] focus-within:border-[#028c74] focus-within:ring-2 focus-within:ring-[#58eda2]/35 overflow-hidden transition-calm">
+                      <span className="px-3.5 flex items-center bg-[#e6f6ec] text-[#013126] text-[13px] font-semibold border-r border-[#013126]/10 select-none">
                         +91
                       </span>
                       <input
@@ -539,16 +547,16 @@ export function AuthScreen({
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
                         placeholder={c.phonePlaceholder}
-                        className="flex-1 min-h-[48px] px-3.5 bg-transparent text-[#013126] text-base placeholder:text-[#013126]/40 focus:outline-none"
+                        className="flex-1 min-h-[46px] px-3.5 bg-transparent text-[#013126] text-[15px] placeholder:text-[#013126]/35 focus:outline-none"
                       />
                     </div>
-                    <p className="text-xs text-[#013126]/65">{c.phoneHint}</p>
+                    <p className="text-[11px] text-[#013126]/50">{c.phoneHint}</p>
                   </div>
                 ) : (
                   <div className="space-y-1.5">
                     <label
                       htmlFor="sakhi-auth-username"
-                      className="block text-xs font-semibold uppercase tracking-wide text-[#013126]/85"
+                      className="block text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#013126]/60"
                     >
                       {c.usernameLabel}
                     </label>
@@ -562,9 +570,9 @@ export function AuthScreen({
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       placeholder={c.usernamePlaceholder}
-                      className="w-full min-h-[48px] px-3.5 rounded-[4px] border border-[#013126]/25 bg-[#f5fff9] text-[#013126] text-base placeholder:text-[#013126]/40 focus:outline-none focus:border-[#028c74]"
+                      className="w-full min-h-[46px] px-3.5 rounded-[10px] border border-[#013126]/12 bg-white text-[#013126] text-[15px] placeholder:text-[#013126]/35 shadow-[inset_0_1px_2px_rgba(1,49,38,0.04)] focus:outline-none focus:border-[#028c74] focus:ring-2 focus:ring-[#58eda2]/35 transition-calm"
                     />
-                    <p className="text-xs text-[#013126]/65">{c.usernameHint}</p>
+                    <p className="text-[11px] text-[#013126]/50">{c.usernameHint}</p>
                   </div>
                 )}
 
@@ -572,7 +580,7 @@ export function AuthScreen({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="sakhi-auth-displayname"
-                      className="block text-xs font-semibold uppercase tracking-wide text-[#013126]/85"
+                      className="block text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#013126]/60"
                     >
                       {c.displayNameLabel}
                     </label>
@@ -584,7 +592,7 @@ export function AuthScreen({
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder={c.displayNamePlaceholder}
-                      className="w-full min-h-[48px] px-3.5 rounded-[4px] border border-[#013126]/25 bg-[#f5fff9] text-[#013126] text-base placeholder:text-[#013126]/40 focus:outline-none focus:border-[#028c74]"
+                      className="w-full min-h-[46px] px-3.5 rounded-[10px] border border-[#013126]/12 bg-white text-[#013126] text-[15px] placeholder:text-[#013126]/35 shadow-[inset_0_1px_2px_rgba(1,49,38,0.04)] focus:outline-none focus:border-[#028c74] focus:ring-2 focus:ring-[#58eda2]/35 transition-calm"
                     />
                   </div>
                 )}
@@ -592,11 +600,11 @@ export function AuthScreen({
                 <div className="space-y-1.5">
                   <label
                     htmlFor="sakhi-auth-password"
-                    className="block text-xs font-semibold uppercase tracking-wide text-[#013126]/85"
+                    className="block text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#013126]/60"
                   >
                     {c.passwordLabel}
                   </label>
-                  <div className="relative flex items-center rounded-[4px] border border-[#013126]/25 bg-[#f5fff9] focus-within:border-[#028c74]">
+                  <div className="relative flex items-center rounded-[10px] border border-[#013126]/12 bg-white shadow-[inset_0_1px_2px_rgba(1,49,38,0.04)] focus-within:border-[#028c74] focus-within:ring-2 focus-within:ring-[#58eda2]/35 transition-calm">
                     <input
                       id="sakhi-auth-password"
                       name="password"
@@ -605,13 +613,13 @@ export function AuthScreen({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={c.passwordPlaceholder}
-                      className="flex-1 min-h-[48px] px-3.5 pr-12 bg-transparent text-[#013126] text-base placeholder:text-[#013126]/40 focus:outline-none"
+                      className="flex-1 min-h-[46px] px-3.5 pr-12 bg-transparent text-[#013126] text-[15px] placeholder:text-[#013126]/35 focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-1.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-[4px] text-[#013126]/70 hover:text-[#013126] cursor-pointer"
+                      className="absolute right-1.5 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-[8px] text-[#013126]/55 hover:text-[#013126] hover:bg-[#e6f6ec] transition-calm cursor-pointer"
                     >
                       {showPassword ? (
                         <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -626,7 +634,7 @@ export function AuthScreen({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="sakhi-auth-confirm"
-                      className="block text-xs font-semibold uppercase tracking-wide text-[#013126]/85"
+                      className="block text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#013126]/60"
                     >
                       {c.confirmPasswordLabel}
                     </label>
@@ -638,7 +646,7 @@ export function AuthScreen({
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder={c.confirmPasswordPlaceholder}
-                      className="w-full min-h-[48px] px-3.5 rounded-[4px] border border-[#013126]/25 bg-[#f5fff9] text-[#013126] text-base placeholder:text-[#013126]/40 focus:outline-none focus:border-[#028c74]"
+                      className="w-full min-h-[46px] px-3.5 rounded-[10px] border border-[#013126]/12 bg-white text-[#013126] text-[15px] placeholder:text-[#013126]/35 shadow-[inset_0_1px_2px_rgba(1,49,38,0.04)] focus:outline-none focus:border-[#028c74] focus:ring-2 focus:ring-[#58eda2]/35 transition-calm"
                     />
                   </div>
                 )}
@@ -646,7 +654,7 @@ export function AuthScreen({
                 {errorMsg && (
                   <div
                     role="alert"
-                    className="p-3 rounded-[4px] bg-red-50 border border-red-300 text-red-900 text-xs sm:text-sm flex items-start gap-2"
+                    className="p-2.5 rounded-[10px] bg-red-50 border border-red-300/80 text-red-900 text-[11.5px] sm:text-xs flex items-start gap-2"
                   >
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-700" aria-hidden="true" />
                     <span>{errorMsg}</span>
@@ -656,7 +664,7 @@ export function AuthScreen({
                 <button
                   type="submit"
                   disabled={submitting || demoLoading}
-                  className="w-full min-h-[48px] px-5 py-3 rounded-[4px] bg-[#028c74] hover:bg-[#035748] disabled:opacity-60 text-[#f5fff9] text-sm sm:text-base font-medium inline-flex items-center justify-center gap-2 transition-calm cursor-pointer"
+                  className="w-full min-h-[46px] px-5 py-3 rounded-full bg-[#013126] hover:bg-[#035748] disabled:opacity-60 text-[#d9ffe9] text-[13.5px] sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-[0_16px_32px_-16px_rgba(1,49,38,0.8)] transition-calm cursor-pointer"
                 >
                   <span>
                     {submitting
@@ -672,11 +680,11 @@ export function AuthScreen({
               </form>
             </div>
 
-            {/* Secondary Hackathon Rubric Options Below Hairline */}
-            <div className="pt-5 border-t border-[#013126]/14 space-y-3">
-              <div className="p-3.5 rounded-[8px] bg-[#e7e0d7] border border-[#013126]/12 space-y-2">
+            {/* Secondary options below hairline */}
+            <div className="pt-4 border-t border-[#013126]/10 space-y-2.5">
+              <div className="p-3 rounded-[12px] bg-[#e6f6ec] border border-[#028c74]/14 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#013126]/80 flex items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-[#013126]/70 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#028c74]" aria-hidden="true" />
                     {c.demoHelperTitle}
                   </span>
@@ -684,24 +692,24 @@ export function AuthScreen({
                     type="button"
                     disabled={submitting || demoLoading}
                     onClick={handleDemoClick}
-                    className="px-3.5 py-2 min-h-[40px] rounded-[4px] bg-[#013126] hover:bg-[#035748] disabled:opacity-60 text-[#58eda2] text-xs font-semibold transition-calm cursor-pointer"
+                    className="px-3.5 py-1.5 min-h-[34px] rounded-full bg-white hover:bg-[#f3fbf6] border border-[#028c74]/25 disabled:opacity-60 text-[#013126] text-[11px] font-semibold transition-calm cursor-pointer"
                   >
                     {demoLoading ? c.signingIn : c.demoBtn}
                   </button>
                 </div>
-                <p className="text-[11px] text-[#013126]/70 font-mono">{c.demoCredsNote}</p>
+                <p className="text-[10px] text-[#013126]/50 font-mono break-words">{c.demoCredsNote}</p>
               </div>
 
               <button
                 type="button"
                 onClick={onStartGuestMode}
-                className="w-full min-h-[46px] px-4 py-2.5 rounded-[4px] border border-[#013126]/22 bg-[#ede9e3] hover:bg-[#e7e0d7] text-[#013126] text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-calm cursor-pointer"
+                className="w-full min-h-[42px] px-4 py-2.5 rounded-full border border-[#028c74]/20 bg-white hover:bg-[#e6f6ec] text-[#013126] text-[11.5px] sm:text-xs font-medium inline-flex items-center justify-center gap-2 transition-calm cursor-pointer"
               >
                 <UserCheck className="w-4 h-4 text-[#028c74] shrink-0" aria-hidden="true" />
-                <span>{c.guestBtn}</span>
+                <span className="text-center">{c.guestBtn}</span>
               </button>
 
-              <p className="text-[11px] text-[#013126]/65 text-center">{c.sharedPhoneFoot}</p>
+              <p className="text-[10px] text-[#013126]/45 text-center">{c.sharedPhoneFoot}</p>
             </div>
           </section>
         </div>
@@ -715,14 +723,14 @@ export function AuthScreen({
           aria-label={c.helplineModalTitle}
           className="fixed inset-0 z-[60] bg-[#013126]/80 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-lg rounded-[12px] bg-[#ede9e3] text-[#013126] border border-[#013126]/20 p-6 space-y-4">
-            <div className="flex items-center justify-between gap-3 border-b border-[#013126]/12 pb-3">
-              <h2 className="text-lg font-semibold text-[#013126]">{c.helplineModalTitle}</h2>
+          <div className="w-full max-w-lg rounded-[18px] bg-[#f3fbf6] text-[#013126] border border-[#028c74]/20 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.7)] p-6 space-y-4">
+            <div className="flex items-center justify-between gap-3 border-b border-[#013126]/10 pb-3">
+              <h2 className="text-[15px] font-semibold text-[#013126]">{c.helplineModalTitle}</h2>
               <button
                 type="button"
                 onClick={() => setShowHelplines(false)}
                 aria-label={c.helplineModalClose}
-                className="min-w-[40px] min-h-[40px] rounded-[4px] border border-[#013126]/18 flex items-center justify-center hover:bg-[#e7e0d7] cursor-pointer"
+                className="min-w-[36px] min-h-[36px] rounded-full border border-[#013126]/12 flex items-center justify-center hover:bg-[#e6f6ec] transition-calm cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -733,13 +741,13 @@ export function AuthScreen({
                 <a
                   key={h.number}
                   href={`tel:${h.number}`}
-                  className="flex items-center justify-between gap-3 p-3.5 rounded-[8px] bg-[#f5fff9] border border-[#013126]/12 hover:border-[#028c74] transition-calm"
+                  className="flex items-center justify-between gap-3 p-3.5 rounded-[12px] bg-white border border-[#013126]/10 hover:border-[#028c74]/50 transition-calm"
                 >
                   <div className="space-y-0.5">
                     <p className="text-sm font-semibold text-[#013126]">{h.name}</p>
-                    <p className="text-xs text-[#013126]/75">{h.description}</p>
+                    <p className="text-xs text-[#013126]/60">{h.description}</p>
                   </div>
-                  <span className="px-3 py-1.5 rounded-[4px] bg-[#028c74] text-[#f5fff9] text-sm font-bold shrink-0">
+                  <span className="px-3 py-1.5 rounded-full bg-[#013126] text-[#d9ffe9] text-sm font-bold shrink-0">
                     {h.number}
                   </span>
                 </a>
