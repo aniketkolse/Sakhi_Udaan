@@ -27,11 +27,8 @@ import {
   type LiveVoiceHandle,
 } from '../../utils/liveAudioClient';
 import {
-  isSpeechRecognitionSupported,
   speakText,
-  startWebSpeechStream,
   stopSpeaking,
-  type WebSpeechStreamHandle,
 } from '../../utils/speech';
 import { hasExplicitNavigationCommand } from '../../utils/speechDetection';
 import { VoiceWaveformIndicator } from '../common/VoiceWaveformIndicator';
@@ -69,6 +66,8 @@ interface CompactCopy {
   recordingHint: string;
   transcribing: string;
   noVoiceHeard: string;
+  micDenied: string;
+  micUnavailable: string;
   placeholder: string;
   sendAria: string;
   thinking: string;
@@ -99,6 +98,8 @@ const COPY: Record<LanguageCode, CompactCopy> = {
     recordingHint: 'Listening in English — tap red mic to send',
     transcribing: 'Transcribing voice...',
     noVoiceHeard: 'No voice detected. Speak closer to the mic and tap the mic button again.',
+    micDenied: 'Microphone is blocked. Allow mic access for this site in your browser, then tap the mic again.',
+    micUnavailable: 'Could not open the microphone. Please try again.',
     placeholder: 'Ask about hospitals, medicines, work...',
     sendAria: 'Send',
     thinking: 'Checking...',
@@ -127,6 +128,8 @@ const COPY: Record<LanguageCode, CompactCopy> = {
     recordingHint: 'मराठी ऐकत आहे — बोलून झाल्यावर लाल माईक दाबा',
     transcribing: 'आवाज वाचत आहे...',
     noVoiceHeard: 'आवाज ऐकू आला नाही. कृपया माईकजवळ स्पष्ट बोलून पुन्हा प्रयत्न करा.',
+    micDenied: 'माईक बंद आहे. ब्राउझरमध्ये या साइटसाठी माईकला परवानगी द्या आणि पुन्हा माईक दाबा.',
+    micUnavailable: 'माईक उघडता आला नाही. कृपया पुन्हा प्रयत्न करा.',
     placeholder: 'दवाखाना, स्वस्त औषध किंवा काम विचारा...',
     sendAria: 'पाठवा',
     thinking: 'तपासत आहे...',
@@ -155,6 +158,8 @@ const COPY: Record<LanguageCode, CompactCopy> = {
     recordingHint: 'हिंदी सुन रहे हैं — बोलने के बाद लाल माइक दबाएं',
     transcribing: 'आवाज़ पढ़ रहे हैं...',
     noVoiceHeard: 'आवाज़ सुनाई नहीं दी। कृपया माइक के पास स्पष्ट बोलकर फिर कोशिश करें।',
+    micDenied: 'माइक बंद है। ब्राउज़र में इस साइट के लिए माइक की अनुमति दें, फिर माइक दबाएं।',
+    micUnavailable: 'माइक खुल नहीं सका। कृपया फिर कोशिश करें।',
     placeholder: 'अस्पताल, सस्ती दवा या काम पूछें...',
     sendAria: 'भेजें',
     thinking: 'देख रहे हैं...',
@@ -197,23 +202,30 @@ export function SakhiAiPanel({
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
 
-  // Native Web Speech API voice input state (Marathi/Hindi/English detection + retry + waveform)
+  // Voice dictation state (server-side ElevenLabs Scribe transcription + waveform)
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
   const [waveformBars, setWaveformBars] = useState<number[]>([]);
   const [detectedVoiceLang, setDetectedVoiceLang] = useState<LanguageCode>(language);
   const [retryCount, setRetryCount] = useState(0);
-  const speechHandleRef = useRef<WebSpeechStreamHandle | null>(null);
   const recorderRef = useRef<AudioRecorderHandle | null>(null);
+  // Hands-free dictation: stop and send automatically once the user has spoken and gone quiet.
+  const recordingRef = useRef(false);
+  const silenceRef = useRef<{ spoken: boolean; lastVoiceAt: number; startedAt: number; timer: number | null }>({
+    spoken: false,
+    lastVoiceAt: 0,
+    startedAt: 0,
+    timer: null,
+  });
 
   // Real-time Gemini Live voice state (gemini-3.8-live)
   const [liveStatus, setLiveStatus] = useState<'idle' | 'connecting' | 'live'>('idle');
   const [liveUserCaption, setLiveUserCaption] = useState('');
   const [liveAiCaption, setLiveAiCaption] = useState('');
   const liveHandleRef = useRef<LiveVoiceHandle | null>(null);
-  // Two-way live voice needs GEMINI_API_KEY on the server; hide the control if absent.
-  const [liveVoiceConfigured, setLiveVoiceConfigured] = useState(true);
+  // Two-way live voice needs GEMINI_API_KEY on the server; stays hidden until the server confirms it.
+  const [liveVoiceConfigured, setLiveVoiceConfigured] = useState(false);
 
   const [notice, setNotice] = useState<string | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
@@ -241,12 +253,13 @@ export function SakhiAiPanel({
     setSpeakingId(null);
     setNotice(null);
     setDetectedVoiceLang(language);
-    if (speechHandleRef.current) {
-      speechHandleRef.current.cancel();
-      speechHandleRef.current = null;
+    if (recorderRef.current) {
+      recorderRef.current.cancel();
+      recorderRef.current = null;
       setIsRecording(false);
       setWaveformBars([]);
       setRetryCount(0);
+      clearSilenceWatch();
     }
     if (liveHandleRef.current) {
       liveHandleRef.current.stop();
@@ -268,12 +281,65 @@ export function SakhiAiPanel({
 
   useEffect(() => {
     return () => {
-      speechHandleRef.current?.cancel();
       recorderRef.current?.cancel();
       liveHandleRef.current?.stop();
       stopSpeaking();
+      if (silenceRef.current.timer !== null) {
+        window.clearInterval(silenceRef.current.timer);
+        silenceRef.current.timer = null;
+      }
     };
   }, []);
+
+  // Mirror the recording flag into a ref so the silence timer never reads stale state.
+  useEffect(() => {
+    recordingRef.current = isRecording;
+  }, [isRecording]);
+
+  const clearSilenceWatch = () => {
+    const w = silenceRef.current;
+    if (w.timer !== null) {
+      window.clearInterval(w.timer);
+      w.timer = null;
+    }
+    w.spoken = false;
+  };
+
+  // Level meter callback: remember when the user was last actually speaking.
+  const noteVoiceActivity = (level: number) => {
+    if (level > 0.045) {
+      silenceRef.current.spoken = true;
+      silenceRef.current.lastVoiceAt = Date.now();
+    }
+  };
+
+  // Hands-free dictation: send automatically after ~1.8s of silence, so users never have to
+  // find the stop button. Gives up after 9s if nothing was heard at all.
+  const startSilenceWatch = () => {
+    clearSilenceWatch();
+    const w = silenceRef.current;
+    w.startedAt = Date.now();
+    w.lastVoiceAt = w.startedAt;
+    w.timer = window.setInterval(() => {
+      if (!recordingRef.current) {
+        clearSilenceWatch();
+        return;
+      }
+      const now = Date.now();
+      if (now - w.startedAt < 1200) return;
+      if (!w.spoken) {
+        if (now - w.startedAt > 9000) {
+          clearSilenceWatch();
+          void handleToggleTranscribeMic();
+        }
+        return;
+      }
+      if (now - w.lastVoiceAt > 1800) {
+        clearSilenceWatch();
+        void handleToggleTranscribeMic();
+      }
+    }, 250);
+  };
 
   const handleToggleSpeak = (id: string, textToRead: string) => {
     if (speakingId === id) {
@@ -294,18 +360,12 @@ export function SakhiAiPanel({
     const trimmed = raw.trim();
     if (!trimmed || isLoading) return;
 
-    if (speechHandleRef.current) {
-      speechHandleRef.current.cancel();
-      speechHandleRef.current = null;
-      setIsRecording(false);
-      setWaveformBars([]);
-      setRetryCount(0);
-    }
     if (recorderRef.current) {
       recorderRef.current.cancel();
       recorderRef.current = null;
       setIsRecording(false);
       setAudioLevel(0);
+      clearSilenceWatch();
     }
 
     stopSpeaking();
@@ -389,34 +449,21 @@ export function SakhiAiPanel({
   const handleToggleTranscribeMic = async () => {
     setNotice(null);
 
-    // 1. Stop active native Web Speech API stream and send spoken text
-    if (isRecording && speechHandleRef.current) {
-      const handle = speechHandleRef.current;
-      speechHandleRef.current = null;
-      setIsRecording(false);
-      setWaveformBars([]);
-      setRetryCount(0);
-      const { transcript, detectedLanguage } = handle.stop();
-      const textToSend = (transcript || inputText).trim();
-      if (textToSend) {
-        void sendMessage(textToSend, true, detectedLanguage);
-      } else {
-        setNotice(c.noVoiceHeard);
-      }
-      return;
-    }
-
-    // 2. Stop fallback audio clip recorder (only used in browsers without Web Speech API)
-    if (isRecording && recorderRef.current) {
+    // 1. Stop recording and transcribe on the server (ElevenLabs Scribe)
+    if (recorderRef.current) {
+      clearSilenceWatch();
+      const handle = recorderRef.current;
+      recorderRef.current = null;
       setIsRecording(false);
       setAudioLevel(0);
       setWaveformBars([]);
+      setRetryCount(0);
       setIsTranscribing(true);
       try {
-        const transcript = await recorderRef.current.stopAndTranscribe();
-        recorderRef.current = null;
+        const transcript = (await handle.stopAndTranscribe()).trim();
         if (transcript) {
-          void sendMessage(transcript, true);
+          setInputText('');
+          void sendMessage(transcript, true, language);
         } else {
           setNotice(c.noVoiceHeard);
         }
@@ -439,52 +486,13 @@ export function SakhiAiPanel({
     setDetectedVoiceLang(language);
     setRetryCount(0);
 
-    // Primary: Native Web Speech API with enhanced Marathi/Hindi/English detection, retry logic & waveform
-    if (isSpeechRecognitionSupported()) {
-      const handle = startWebSpeechStream({
-        language,
-        continuous: true,
-        maxRetries: 3,
-        onInterim: (txt, detLang) => {
-          setInputText(txt);
-          setDetectedVoiceLang(detLang);
-        },
-        onFinal: (txt, detLang) => {
-          setInputText(txt);
-          setDetectedVoiceLang(detLang);
-        },
-        onDetectedLanguage: (detLang) => setDetectedVoiceLang(detLang),
-        onWaveform: (bars) => setWaveformBars(bars),
-        onRetryStatus: (attempt) => setRetryCount(attempt),
-        onError: (msg) => {
-          setNotice(msg);
-        },
-        onEnd: (finalTxt, detLang) => {
-          // If stream ended naturally on its own while active, clean up and send captured speech
-          if (speechHandleRef.current) {
-            speechHandleRef.current = null;
-            setIsRecording(false);
-            setWaveformBars([]);
-            setRetryCount(0);
-            const cleaned = finalTxt.trim();
-            if (cleaned) {
-              void sendMessage(cleaned, true, detLang);
-            }
-          }
-        },
-      });
-
-      if (handle) {
-        speechHandleRef.current = handle;
-        setIsRecording(true);
-        return;
-      }
-    }
-
-    // Graceful fallback only for browsers without native Web Speech API (e.g. Firefox)
+    // Dictation: capture audio in the browser, transcribe on the server with ElevenLabs
+    // Scribe. This works in every browser and auto-detects Marathi/Hindi/English, so it no
+    // longer depends on the browser's Web Speech API (which fails on many Chrome builds).
     try {
       const handle = await startAudioClipRecording({
         language,
+        disableLivePreview: true,
         onAudioLevel: (lvl) => {
           setAudioLevel(lvl);
           setWaveformBars(
@@ -492,13 +500,16 @@ export function SakhiAiPanel({
               Math.max(0.14, Math.min(1, lvl * s * 1.4))
             )
           );
+          noteVoiceActivity(lvl);
         },
-        onInterimText: (txt) => setInputText(txt),
       });
       recorderRef.current = handle;
       setIsRecording(true);
+      startSilenceWatch();
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Microphone access denied.');
+      clearSilenceWatch();
+      const msg = err instanceof Error ? err.message : '';
+      setNotice(/denied|not allowed|permission|NotAllowed/i.test(msg) ? c.micDenied : msg || c.micUnavailable);
     }
   };
 
@@ -513,17 +524,12 @@ export function SakhiAiPanel({
     }
 
     // Stop active voice dictation before starting 2-way Live Voice
-    if (speechHandleRef.current) {
-      speechHandleRef.current.cancel();
-      speechHandleRef.current = null;
-      setIsRecording(false);
-      setWaveformBars([]);
-      setRetryCount(0);
-    }
     if (recorderRef.current) {
       recorderRef.current.cancel();
       recorderRef.current = null;
       setIsRecording(false);
+      setWaveformBars([]);
+      setRetryCount(0);
     }
 
     stopSpeaking();

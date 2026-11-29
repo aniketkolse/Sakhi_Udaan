@@ -351,6 +351,12 @@ export interface AudioClipRecordingOptions {
   language: LanguageCode;
   onAudioLevel?: (level: number) => void;
   onInterimText?: (text: string) => void;
+  /**
+   * Skip the WebSocket live stream and the periodic HTTPS preview loop, so only ONE
+   * transcription request is sent when the user stops recording. Cheaper and more
+   * predictable on free speech-to-text tiers.
+   */
+  disableLivePreview?: boolean;
 }
 
 async function postTranscribeAudio(
@@ -435,11 +441,12 @@ export async function startAudioClipRecording(
   }
 
   // 1. Live streaming transcription WebSocket (types words live as you speak!)
+  const livePreviewEnabled = options.disableLivePreview !== true;
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const wsUrl = `${protocol}//${window.location.host}/api/live-transcribe?lang=${options.language}`;
   let liveWs: WebSocket | null = null;
   let liveReady = false;
-  let wsFailed = false;
+  let wsFailed = !livePreviewEnabled;
   const pendingLiveChunks: string[] = [];
   const committedParts: string[] = [];
   let currentInterim = '';
@@ -455,45 +462,50 @@ export async function startAudioClipRecording(
     return wsJoined || httpLiveTranscript;
   };
 
-  try {
-    liveWs = new WebSocket(wsUrl);
-    liveWs.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(String(event.data)) as { type?: string; text?: string };
-        if (msg.type === 'ready') {
-          liveReady = true;
-          while (pendingLiveChunks.length > 0 && liveWs && liveWs.readyState === WebSocket.OPEN) {
-            const chunk = pendingLiveChunks.shift();
-            if (chunk) {
-              liveWs.send(JSON.stringify({ audio: chunk }));
+  if (livePreviewEnabled) {
+    try {
+      liveWs = new WebSocket(wsUrl);
+      liveWs.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(String(event.data)) as { type?: string; text?: string };
+          if (msg.type === 'ready') {
+            liveReady = true;
+            while (pendingLiveChunks.length > 0 && liveWs && liveWs.readyState === WebSocket.OPEN) {
+              const chunk = pendingLiveChunks.shift();
+              if (chunk) {
+                liveWs.send(JSON.stringify({ audio: chunk }));
+              }
             }
+          } else if (msg.type === 'interim' && typeof msg.text === 'string') {
+            currentInterim = msg.text.trim();
+            const combined = buildLiveText();
+            if (combined) options.onInterimText?.(combined);
+          } else if (msg.type === 'final' && typeof msg.text === 'string') {
+            const piece = msg.text.trim();
+            if (piece) committedParts.push(piece);
+            currentInterim = '';
+            const combined = buildLiveText();
+            if (combined) options.onInterimText?.(combined);
+          } else if (msg.type === 'error') {
+            wsFailed = true;
           }
-        } else if (msg.type === 'interim' && typeof msg.text === 'string') {
-          currentInterim = msg.text.trim();
-          const combined = buildLiveText();
-          if (combined) options.onInterimText?.(combined);
-        } else if (msg.type === 'final' && typeof msg.text === 'string') {
-          const piece = msg.text.trim();
-          if (piece) committedParts.push(piece);
-          currentInterim = '';
-          const combined = buildLiveText();
-          if (combined) options.onInterimText?.(combined);
-        } else if (msg.type === 'error') {
+        } catch {
+          // ignore malformed frames
+        }
+      };
+      liveWs.onerror = () => {
+        wsFailed = true;
+      };
+      liveWs.onclose = () => {
+        if (!liveReady) {
           wsFailed = true;
         }
-      } catch {
-        // ignore malformed frames
-      }
-    };
-    liveWs.onerror = () => {
+      };
+    } catch {
       wsFailed = true;
-    };
-    liveWs.onclose = () => {
-      if (!liveReady) {
-        wsFailed = true;
-      }
-    };
-  } catch {
+      liveWs = null;
+    }
+  } else {
     wsFailed = true;
     liveWs = null;
   }
@@ -554,6 +566,7 @@ export async function startAudioClipRecording(
   let lastPreviewedSamples = 0;
 
   const httpPreviewTimer = window.setInterval(() => {
+    if (!livePreviewEnabled) return;
     if (stopped || liveReady || httpPreviewInFlight) return;
     // Wait until either WebSocket clearly failed or ~1.2s of audio has been captured without WS ready
     if (!wsFailed && totalSamples16k < 19200) return;
