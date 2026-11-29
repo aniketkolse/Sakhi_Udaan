@@ -6,6 +6,7 @@ import type {
   VerifiedMapPin,
 } from '../shared/types';
 import { AskConsultTab } from './components/ask/AskConsultTab';
+import { AuthScreen } from './components/auth/AuthScreen';
 import { FloatingSakhiAiWidget } from './components/chat/FloatingSakhiAiWidget';
 import { SakhiAiChatTab } from './components/chat/SakhiAiChatTab';
 import { HeroEntry } from './components/home/HeroEntry';
@@ -27,8 +28,8 @@ import { PartnerImpactPortal } from './components/partner/PartnerImpactPortal';
 import { CareVaultTab } from './components/vault/CareVaultTab';
 import { UI_STRINGS } from './data/i18n';
 import { VERIFIED_MAP_PINS } from './data/verifiedDirectory';
+import { useAuthVault } from './hooks/useAuthVault';
 import { useImpactTelemetry } from './hooks/useImpactTelemetry';
-import { useLocalVault } from './hooks/useLocalVault';
 import {
   fetchVerifiedResourcesFromFirestore,
   testFirestoreConnection,
@@ -91,10 +92,20 @@ function SakhiUdaanShell() {
   const [digestJoined, setDigestJoined] = useState(false);
 
   const {
+    authMode,
+    authUser,
     vault,
+    syncStatus,
+    lastEncryptedEnvelope,
     isGuestMode,
     isPinLocked,
     statusToast,
+    registerAccount,
+    loginAccount,
+    loginDemoSunita,
+    signOutAndWipeMemory,
+    startGuestMode,
+    finishAndWipeGuestMode,
     setLanguage,
     toggleLiteMode,
     toggleDiscreetMode,
@@ -108,15 +119,15 @@ function SakhiUdaanShell() {
     saveKaamParichay,
     toggleThirtyDayStep,
     toggleStartedPathway,
+    recordReferralCompleted,
+    recordScamCheckHistory,
     loadSunitaDemo,
-    startGuestMode,
-    finishAndWipeGuestMode,
     enablePinLock,
     lockVaultNow,
     unlockWithPin,
     disablePinLock,
     wipeAllLocalData,
-  } = useLocalVault();
+  } = useAuthVault();
 
   const { aggregates, recentEvents, lastSentPayload, logZeroPiiEvent } = useImpactTelemetry();
 
@@ -151,15 +162,24 @@ function SakhiUdaanShell() {
     return () => window.removeEventListener('gmp-quota-exceeded', onQuota);
   }, []);
 
+  const triggerQuickHide = () => {
+    setIsDecoyMode(true);
+    setActiveTab('home');
+    // Immediately flush any pending encrypted save, then wipe in-memory session & sessionStorage
+    if (authMode === 'authenticated' || authMode === 'guest') {
+      void signOutAndWipeMemory({ silent: true });
+    }
+  };
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setIsDecoyMode(true);
+        triggerQuickHide();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  });
 
   const t = UI_STRINGS[vault.language];
 
@@ -190,6 +210,7 @@ function SakhiUdaanShell() {
   };
 
   const handleReferralCompleted = (pin: VerifiedMapPin, barrier: BarrierReducedType) => {
+    recordReferralCompleted(pin.id);
     void logZeroPiiEvent({
       eventType: 'referral_completed',
       category: pin.layer,
@@ -198,35 +219,45 @@ function SakhiUdaanShell() {
     });
   };
 
+  const handleSignOut = () => {
+    setActiveTab('home');
+    void signOutAndWipeMemory();
+  };
+
   if (isDecoyMode) {
     return (
       <DecoyScreen
         language={vault.language}
-        pinRequired={vault.pinEnabled}
-        onVerifyPinAndRestore={async (pin) => {
-          const ok = await unlockWithPin(pin);
-          if (ok) {
-            setIsDecoyMode(false);
-          }
-          return ok;
+        pinRequired={false}
+        onVerifyPinAndRestore={async () => {
+          setIsDecoyMode(false);
+          return true;
         }}
         onRestoreDirect={() => setIsDecoyMode(false)}
       />
     );
   }
 
+  const isAuthOverlayVisible = authMode === 'signed_out' || authMode === 'checking';
+
   return (
-    <div
-      className={`min-h-screen bg-canvas-ivory text-forest-canopy flex flex-col ${
-        vault.liteMode ? 'lite-mode' : ''
-      }`}
-    >
-      {/* Quiet Warm-Linen Top Strip */}
-      <AnnouncementStrip
-        language={vault.language}
-        liteMode={vault.liteMode}
-        onToggleLiteMode={toggleLiteMode}
-      />
+    <div className="relative min-h-screen">
+      <div
+        aria-hidden={isAuthOverlayVisible}
+        className={`min-h-screen bg-canvas-ivory text-forest-canopy flex flex-col transition-calm ${
+          vault.liteMode ? 'lite-mode' : ''
+        } ${
+          isAuthOverlayVisible
+            ? 'blur-[5px] brightness-[0.92] scale-[1.004] pointer-events-none select-none h-screen overflow-hidden'
+            : ''
+        }`}
+      >
+        {/* Quiet Warm-Linen Top Strip */}
+        <AnnouncementStrip
+          language={vault.language}
+          liteMode={vault.liteMode}
+          onToggleLiteMode={toggleLiteMode}
+        />
 
       {/* Non-Intrusive Google Maps Quota Notice */}
       {mapsQuotaExceeded && (
@@ -258,7 +289,11 @@ function SakhiUdaanShell() {
         onNavigate={handleNavigate}
         language={vault.language}
         onChangeLanguage={setLanguage}
-        onQuickHide={() => setIsDecoyMode(true)}
+        onQuickHide={triggerQuickHide}
+        authUser={authUser}
+        isGuestMode={isGuestMode}
+        syncStatus={syncStatus}
+        onSignOut={handleSignOut}
       />
 
       {/* ASHA / NGO Helper Mode Banner */}
@@ -390,6 +425,7 @@ function SakhiUdaanShell() {
               });
             }}
             onLogScamChecked={(verdict) => {
+              recordScamCheckHistory(verdict, `Scam Shield check (${verdict})`);
               void logZeroPiiEvent({
                 eventType: 'scam_checked',
                 category: `verdict_${verdict.toLowerCase()}`,
@@ -414,6 +450,7 @@ function SakhiUdaanShell() {
             aggregates={aggregates}
             recentEvents={recentEvents}
             lastSentPayload={lastSentPayload}
+            lastEncryptedEnvelope={lastEncryptedEnvelope}
             onResourcePublished={(newPin) => {
               setPartnerPins((prev) => [newPin, ...prev]);
             }}
@@ -601,27 +638,60 @@ function SakhiUdaanShell() {
       </footer>
 
       {/* Global Right-Edge Circular Light-Green Floating Sakhi AI Assistant */}
-      <FloatingSakhiAiWidget
-        language={vault.language}
-        hidden={activeTab === 'chat'}
-        onNavigate={handleNavigate}
-        onLogChatInteraction={(category) => {
-          void logZeroPiiEvent({
-            eventType: 'service_accessed',
-            category,
-            barrierReduced: 'verified_info',
-            districtBucket: 'Pune_PCMC',
-          });
-        }}
-      />
+      {!isAuthOverlayVisible && (
+        <FloatingSakhiAiWidget
+          language={vault.language}
+          hidden={activeTab === 'chat'}
+          onNavigate={handleNavigate}
+          onLogChatInteraction={(category) => {
+            void logZeroPiiEvent({
+              eventType: 'service_accessed',
+              category,
+              barrierReduced: 'verified_info',
+              districtBucket: 'Pune_PCMC',
+            });
+          }}
+        />
+      )}
 
       {/* Mobile Bottom Dock + Dark-Green Sakhi AI Center Button */}
-      <MobileBottomDock
-        activeTab={activeTab}
-        onSelectTab={handleTabChange}
-        onQuickVoiceAsk={() => handleNavigate({ tab: 'chat' })}
-        language={vault.language}
-      />
+      {!isAuthOverlayVisible && (
+        <MobileBottomDock
+          activeTab={activeTab}
+          onSelectTab={handleTabChange}
+          onQuickVoiceAsk={() => handleNavigate({ tab: 'chat' })}
+          language={vault.language}
+        />
+      )}
+      </div>
+
+      {/* Centered Glassmorphic Sign-In / Sign-Up Popup Over Blurred Website */}
+      {authMode === 'checking' && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-0 z-50 bg-[#013126]/45 backdrop-blur-md flex items-center justify-center p-6"
+        >
+          <div className="bg-[#ede9e3] text-[#013126] rounded-[12px] px-6 py-5 border border-[#013126]/15 text-sm font-medium">
+            Checking secure session...
+          </div>
+        </div>
+      )}
+
+      {authMode === 'signed_out' && (
+        <AuthScreen
+          language={vault.language}
+          onChangeLanguage={setLanguage}
+          onLogin={loginAccount}
+          onRegister={registerAccount}
+          onLoginDemoSunita={loginDemoSunita}
+          onStartGuestMode={() => {
+            setActiveTab('home');
+            startGuestMode();
+          }}
+          onQuickHide={triggerQuickHide}
+        />
+      )}
     </div>
   );
 }

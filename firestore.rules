@@ -99,6 +99,15 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
+    // Bucket A (Zero-Knowledge Server-Managed Collections — Direct Client Access Strictly Denied)
+    match /users/{userId} {
+      allow read, write: if false;
+    }
+
+    match /user_encrypted_vaults/{userId} {
+      allow read, write: if false;
+    }
+
     // Bucket B1: Verified Public Map Resources (Public Read, Verified Partner Write)
     match /verified_resources/{resourceId} {
       allow get: if isValidId(resourceId);

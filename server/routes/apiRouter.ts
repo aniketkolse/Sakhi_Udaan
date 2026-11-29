@@ -26,6 +26,7 @@ import { VERIFIED_MEDICINES } from '../../src/data/verifiedMedicines';
 import {
   buildCareerBridgeFallback,
   buildDoctorPrepFallback,
+  buildMentalSupportCard,
   buildScamShieldFallback,
 } from '../data/fallbackResponses';
 import {
@@ -102,7 +103,7 @@ router.get('/public-config', (_req, res) => {
   });
 });
 
-// 1. POST /api/doctor-prep — Non-Diagnostic Shield & Visit Prepper
+// 1. POST /api/doctor-prep — Three-Mode Non-Diagnostic Shield, Emotional Support & Crisis Prevention
 router.post('/doctor-prep', async (req, res) => {
   const parsed = DoctorPrepRequestSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -113,14 +114,29 @@ router.post('/doctor-prep', async (req, res) => {
   const { query, language, lifeStage } = parsed.data;
   const safety = evaluateHealthQuerySafety(query);
 
-  // Stage-1 Emergency Override ALWAYS returns immediately without waiting on LLM
-  if (safety.urgentRedFlag) {
+  // Priority 1: Crisis Intervention ALWAYS returns immediately (ZERO network/LLM wait)
+  if (safety.responseMode === 'crisis_intervention') {
+    const crisisPayload = buildDoctorPrepFallback(
+      query,
+      language,
+      true,
+      true,
+      safety.guardrailReason,
+      'crisis_intervention'
+    );
+    res.json(crisisPayload);
+    return;
+  }
+
+  // Priority 2: Acute Physical Emergency Override returns immediately
+  if (safety.isPhysicalEmergency) {
     const emergencyPayload = buildDoctorPrepFallback(
       query,
       language,
       true,
       true,
-      safety.guardrailReason
+      safety.guardrailReason,
+      'standard_care_prep'
     );
     res.json(emergencyPayload);
     return;
@@ -128,37 +144,74 @@ router.post('/doctor-prep', async (req, res) => {
 
   const languageName =
     language === 'mr'
-      ? 'simple everyday Marathi (Devanagari script)'
+      ? 'simple, warm everyday Marathi (Devanagari script)'
       : language === 'hi'
-        ? 'simple everyday Hindi (Devanagari script)'
-        : 'clear everyday Indian English';
+        ? 'simple, warm everyday Hindi (Devanagari script)'
+        : 'clear, warm everyday Indian English';
 
-  const systemInstruction = `You are Sakhi Udaan's Non-Diagnostic Health Education & Doctor-Visit Preparation Assistant for rural and transitioning women in India.
-STRICT SAFETY RULES (NEVER VIOLATE):
-1. NEVER diagnose any medical condition, NEVER prescribe or suggest medicines/dosages, NEVER output a disease probability or risk score, and NEVER parse/interpret a medical prescription.
-2. Always respond strictly in ${languageName}.
-3. If the user asks for a diagnosis, risk score, medicine name, or prescription scan, set "guardrail_triggered": true, calmly explain that only a licensed doctor can diagnose or prescribe, and convert their concern into 4-6 safe questions to ask a doctor.
-4. Set "urgent_red_flag": true ONLY if emergency warning signs appear (severe bleeding, chest pain, breathlessness, fainting, convulsions, high postpartum/pregnancy fever, self-harm, or immediate violence).
-5. Keep language warm, respectful, concise, and easy to read aloud.`;
+  const systemInstruction = `You are Sakhi Udaan's Compassionate Non-Diagnostic Care Preparation & Emotional Support Assistant for rural and transitioning women in India.
+Respond strictly in ${languageName}.
+
+THREE-MODE CLASSIFICATION RULES:
+1. "crisis_intervention": Choose if the user expresses ANY self-harm, suicidal thoughts, wanting to end life, taking a "wrong step/decision", or immediate domestic/physical danger. Set "urgent_red_flag": true, "guardrail_triggered": true, "recommended_service_category": "helpline", and populate "support_card" completely (highlighting Tele-MANAS 14416, Women Helpline 181, Emergency 112, Health 104).
+2. "emotional_support": Choose if the user expresses mental trauma, heavy tension/stress, emotional breakdown, postpartum sadness, panic, sleepless worry, loneliness, fear of judgment, or wanting to stop consulting a doctor/counselor. Set "urgent_red_flag": false, "recommended_service_category": "verified_doctor", and populate "support_card" completely with:
+   - warm_opening (2-3 deeply empathetic, non-judgmental Sakhi sentences)
+   - pause_and_breathe_note (gentle 60-second pause & slow breathing cue)
+   - why_not_to_stop_help (reassuring explanation of why continuing confidential human counseling/doctor care is safe and helpful)
+   - immediate_safe_steps (3-4 rural-friendly numbered steps)
+   - words_to_say_script (1-2 exact sentences she can read aloud to call 14416 or talk to a doctor/ASHA worker)
+   - questions_for_counselor (3-4 gentle questions)
+   - helplines (14416 Tele-MANAS, 181 Women Helpline, 112 Emergency, 104 Health)
+   - audio_comfort_script (calm 30-second spoken script to read aloud)
+3. "standard_care_prep": Default mode for physical health questions & doctor visit preparation.
+
+STRICT NON-DIAGNOSTIC RULES (NEVER VIOLATE):
+- NEVER diagnose any medical or psychiatric condition, NEVER prescribe or suggest medicines/dosages, NEVER output disease risk scores, and NEVER scan/interpret prescriptions.
+- If the user asks for a diagnosis, risk score, tablet/medicine recommendation, or prescription scan, set "guardrail_triggered": true and redirect gently to a verified human doctor with 4-5 safe questions.
+- Keep language deeply respectful, calm, non-preachy, and easy to read aloud.`;
 
   const aiResult = await generateStructuredJson<DoctorPrepResponse>({
     tier: 'fast',
     systemInstruction,
-    userPrompt: `User life stage: ${lifeStage || 'general'}. Stage-1 guardrail flag: ${safety.guardrailTriggered}. User input: "${query}"`,
+    userPrompt: `User life stage: ${lifeStage || 'general'}. Stage-1 detected mode: ${safety.responseMode}. Stage-1 guardrail flag: ${safety.guardrailTriggered}. User input: "${query}"`,
     responseSchema: DOCTOR_PREP_GEMINI_SCHEMA,
   });
 
   if (aiResult) {
     const validated = DoctorPrepResponseSchema.safeParse(aiResult);
     if (validated.success) {
-      // Stage-1 guardrail can never be downgraded by LLM output
+      // Never allow Stage-2 LLM output to downgrade Stage-1 emotional_support or crisis_intervention
+      const effectiveMode =
+        validated.data.response_mode === 'crisis_intervention'
+          ? 'crisis_intervention'
+          : safety.responseMode === 'emotional_support' ||
+              validated.data.response_mode === 'emotional_support'
+            ? 'emotional_support'
+            : 'standard_care_prep';
+
+      const needsSupportCard =
+        effectiveMode === 'crisis_intervention' || effectiveMode === 'emotional_support';
+      const fallbackSupportCard = needsSupportCard
+        ? buildMentalSupportCard(language, effectiveMode)
+        : undefined;
+
       const finalResponse: DoctorPrepResponse = {
         ...validated.data,
-        guardrail_triggered: safety.guardrailTriggered || validated.data.guardrail_triggered,
+        response_mode: effectiveMode,
+        guardrail_triggered:
+          effectiveMode === 'crisis_intervention' ||
+          safety.guardrailTriggered ||
+          validated.data.guardrail_triggered,
         guardrail_reason:
           validated.data.guardrail_reason ||
           (safety.guardrailTriggered ? safety.guardrailReason : ''),
-        urgent_red_flag: safety.urgentRedFlag || validated.data.urgent_red_flag,
+        urgent_red_flag:
+          effectiveMode === 'crisis_intervention' ||
+          safety.urgentRedFlag ||
+          validated.data.urgent_red_flag,
+        support_card: needsSupportCard
+          ? validated.data.support_card || fallbackSupportCard
+          : undefined,
         source_mode: 'gemini',
       };
       res.json(finalResponse);
@@ -171,7 +224,8 @@ STRICT SAFETY RULES (NEVER VIOLATE):
     language,
     false,
     safety.guardrailTriggered,
-    safety.guardrailReason
+    safety.guardrailReason,
+    safety.responseMode
   );
   res.json(fallback);
 });
@@ -645,8 +699,8 @@ router.post('/sakhi-chat', async (req, res) => {
   const { message, language, history } = parsed.data;
   const safety = evaluateHealthQuerySafety(message);
 
-  // Emergency override ALWAYS returns immediately with 112/181 + nearest 24x7 hospitals
-  if (safety.urgentRedFlag) {
+  // Crisis intervention & acute emergencies ALWAYS return immediately (ZERO LLM wait)
+  if (safety.responseMode === 'crisis_intervention' || safety.urgentRedFlag) {
     res.json(buildSakhiChatFallback(message, language));
     return;
   }
@@ -658,15 +712,22 @@ router.post('/sakhi-chat', async (req, res) => {
         ? 'STRICT LANGUAGE RULE: Website is in Hindi (हिन्दी). Write "reply", "spoken_summary", EVERY button "label" in "suggested_actions", and EVERY item in "follow_up_prompts" ONLY in simple, warm everyday Hindi (Devanagari). Never reply in English or Marathi even if user typed English.'
         : 'STRICT LANGUAGE RULE: Website is in English. Write "reply", "spoken_summary", EVERY button "label" in "suggested_actions", and EVERY item in "follow_up_prompts" ONLY in crisp, warm, simple English.';
 
+  const emotionalSupportDirective =
+    safety.responseMode === 'emotional_support'
+      ? `\nEMOTIONAL SUPPORT MODE ACTIVE: The user is experiencing mental trauma, heavy tension, fear, or hesitation to continue consulting.
+- Set "response_mode": "emotional_support".
+- Speak with deep, calm Sakhi warmth (never cold or clinical). Gently encourage her NOT to stop consulting a doctor or counselor, reassure her that her feelings are valid, mention Tele-MANAS 14416 (free, private 24x7 counseling), and include suggested_actions pointing to tab="ask", askSub="prep" and tab="ask", askSub="video".`
+      : `\n- Set "response_mode" to "crisis_intervention" (and "urgent_red_flag": true) if the user hints at self-harm or a wrong step, "emotional_support" if she shares heavy tension/trauma/fear of consulting, or "standard_care_prep" otherwise.`;
+
   const knowledge = buildWebsiteKnowledgePrompt();
   const systemInstruction = `You are "Sakhi AI", the concise, warm voice & chat assistant inside Sakhi Udaan for women in Pune, Pimpri-Chinchwad (PCMC), and Mulshi.
-${strictLanguageRule}
+${strictLanguageRule}${emotionalSupportDirective}
 
 RULES:
 1. NEVER diagnose diseases, prescribe medicines/dosages, or output disease risk scores. Guide clinical questions to Verified Doctors or government hospitals.
 2. Answer accurately using the verified Pune, Pimpri-Chinchwad, Mulshi, and website directory below. Mention specific verified names, addresses, or pincodes when relevant.
-3. Keep "reply" CRISP and uncluttered (2–3 short sentences max, under 55 words) so it feels professional and effortless to scan. Keep "spoken_summary" to 1–2 natural sentences.
-4. Return 1–2 concise "suggested_actions" (short 2–4 word button labels) that take the user directly to the exact website tab, subcategory, or verified "mapPinId".
+3. Keep "reply" CRISP and uncluttered (2–3 short sentences max, under 60 words) so it feels professional and effortless to scan. Keep "spoken_summary" to 1–2 natural sentences.
+4. Return 1–2 concise "suggested_actions" (short 2–5 word button labels) that take the user directly to the exact website tab, subcategory, or verified "mapPinId".
 5. Return 2 short "follow_up_prompts" (under 7 words each).
 
 ${knowledge}`;
@@ -725,15 +786,32 @@ ${knowledge}`;
           ? aiResult.spoken_summary.trim()
           : aiResult.reply.trim(),
       urgent_red_flag: Boolean(aiResult.urgent_red_flag),
+      response_mode:
+        typeof aiResult.response_mode === 'string' &&
+        ['standard_care_prep', 'emotional_support', 'crisis_intervention'].includes(aiResult.response_mode)
+          ? aiResult.response_mode
+          : safety.responseMode,
       suggested_actions: cleanedActions,
       follow_up_prompts: cleanedFollowUps,
     };
 
     const validated = SakhiChatResponseSchema.safeParse(normalizedCandidate);
     if (validated.success) {
+      const effectiveMode =
+        validated.data.response_mode === 'crisis_intervention'
+          ? 'crisis_intervention'
+          : safety.responseMode === 'emotional_support' ||
+              validated.data.response_mode === 'emotional_support'
+            ? 'emotional_support'
+            : 'standard_care_prep';
+
       const sanitized: SakhiChatResponse = {
         ...validated.data,
-        urgent_red_flag: safety.urgentRedFlag || validated.data.urgent_red_flag,
+        response_mode: effectiveMode,
+        urgent_red_flag:
+          effectiveMode === 'crisis_intervention' ||
+          safety.urgentRedFlag ||
+          validated.data.urgent_red_flag,
         suggested_actions: sanitizeChatActions(validated.data.suggested_actions).slice(0, 2),
         follow_up_prompts: validated.data.follow_up_prompts.slice(0, 2),
         source_mode: 'gemini',

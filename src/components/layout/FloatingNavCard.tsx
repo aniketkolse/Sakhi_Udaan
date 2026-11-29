@@ -9,6 +9,8 @@ import {
   FolderLock,
   GraduationCap,
   Landmark,
+  Lock,
+  LogOut,
   MapPin,
   Pill,
   ShieldAlert,
@@ -17,7 +19,13 @@ import {
   Users,
   Video,
 } from 'lucide-react';
-import type { ActiveTab, LanguageCode, MapLayerCategory } from '../../../shared/types';
+import type {
+  ActiveTab,
+  AuthUser,
+  LanguageCode,
+  MapLayerCategory,
+  VaultSyncStatus,
+} from '../../../shared/types';
 import { UI_STRINGS } from '../../data/i18n';
 import { SakhiAiAvatar } from '../chat/SakhiAiAvatar';
 import { BrandLogo } from './BrandLogo';
@@ -40,6 +48,10 @@ interface FloatingNavCardProps {
   language: LanguageCode;
   onChangeLanguage: (lang: LanguageCode) => void;
   onQuickHide: () => void;
+  authUser: AuthUser | null;
+  isGuestMode: boolean;
+  syncStatus: VaultSyncStatus;
+  onSignOut: () => void;
 }
 
 type OpenMenuKey = 'doctors' | 'career' | 'map' | null;
@@ -50,6 +62,10 @@ export function FloatingNavCard({
   language,
   onChangeLanguage,
   onQuickHide,
+  authUser,
+  isGuestMode,
+  syncStatus,
+  onSignOut,
 }: FloatingNavCardProps) {
   const t = UI_STRINGS[language];
   const [openMenu, setOpenMenu] = useState<OpenMenuKey>(null);
@@ -142,7 +158,7 @@ export function FloatingNavCard({
       ref={navRef}
       className="no-print sticky top-0 z-40 w-full bg-paper-white/95 backdrop-blur-md border-b border-forest-canopy/10"
     >
-      <div className="max-w-[1340px] mx-auto px-3 sm:px-6 min-h-[66px] py-2 flex items-center justify-between gap-2 sm:gap-5">
+      <div className="max-w-[1360px] mx-auto px-3 sm:px-5 min-h-[64px] py-2 flex items-center justify-between gap-2 lg:gap-3">
         {/* Zone 1: Brand Logo */}
         <button
           type="button"
@@ -156,12 +172,12 @@ export function FloatingNavCard({
         {/* Zone 2: Structured Top-Level Categories with Subcategory Dropdowns */}
         <nav
           aria-label="Primary navigation"
-          className="hidden lg:flex items-center gap-1 xl:gap-2 text-[15px] font-medium text-moss-ink"
+          className="hidden lg:flex items-center gap-0.5 xl:gap-1.5 text-[13.5px] xl:text-[14px] font-medium text-moss-ink"
         >
           <button
             type="button"
             onClick={() => jump({ tab: 'home' })}
-            className={`px-3.5 py-2 rounded-[4px] whitespace-nowrap shrink-0 transition-calm cursor-pointer ${
+            className={`px-2.5 xl:px-3 py-2 rounded-[4px] whitespace-nowrap shrink-0 transition-calm cursor-pointer ${
               activeTab === 'home'
                 ? 'bg-linen text-forest-canopy font-semibold'
                 : 'text-moss-ink hover:bg-canvas-ivory hover:text-forest-canopy'
@@ -180,7 +196,7 @@ export function FloatingNavCard({
               type="button"
               aria-expanded={openMenu === 'doctors'}
               onClick={() => setOpenMenu((m) => (m === 'doctors' ? null : 'doctors'))}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[4px] whitespace-nowrap shrink-0 transition-calm cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2.5 xl:px-3 py-2 rounded-[4px] whitespace-nowrap shrink-0 transition-calm cursor-pointer ${
                 isDoctorsActive || openMenu === 'doctors'
                   ? 'bg-linen text-forest-canopy font-semibold'
                   : 'text-moss-ink hover:bg-canvas-ivory hover:text-forest-canopy'
@@ -237,7 +253,7 @@ export function FloatingNavCard({
               type="button"
               aria-expanded={openMenu === 'career'}
               onClick={() => setOpenMenu((m) => (m === 'career' ? null : 'career'))}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[4px] whitespace-nowrap shrink-0 transition-calm cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2.5 xl:px-3 py-2 rounded-[4px] whitespace-nowrap shrink-0 transition-calm cursor-pointer ${
                 isCareerActive || openMenu === 'career'
                   ? 'bg-linen text-forest-canopy font-semibold'
                   : 'text-moss-ink hover:bg-canvas-ivory hover:text-forest-canopy'
@@ -289,7 +305,7 @@ export function FloatingNavCard({
             type="button"
             onClick={() => jump({ tab: 'chat' })}
             aria-current={activeTab === 'chat' ? 'page' : undefined}
-            className={`inline-flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-[4px] whitespace-nowrap shrink-0 transition-calm cursor-pointer bg-forest-canopy text-paper-white font-medium border ${
+            className={`inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1.5 rounded-[4px] whitespace-nowrap shrink-0 transition-calm cursor-pointer bg-forest-canopy text-paper-white font-medium border ${
               activeTab === 'chat'
                 ? 'border-forest-canopy ring-2 ring-forest-canopy/30'
                 : 'border-forest-canopy hover:bg-forest-canopy/90'
@@ -309,7 +325,7 @@ export function FloatingNavCard({
               type="button"
               aria-expanded={openMenu === 'map'}
               onClick={() => setOpenMenu((m) => (m === 'map' ? null : 'map'))}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[4px] whitespace-nowrap shrink-0 transition-calm cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2.5 xl:px-3 py-2 rounded-[4px] whitespace-nowrap shrink-0 transition-calm cursor-pointer ${
                 isMapActive || openMenu === 'map'
                   ? 'bg-linen text-forest-canopy font-semibold'
                   : 'text-moss-ink hover:bg-canvas-ivory hover:text-forest-canopy'
@@ -348,8 +364,8 @@ export function FloatingNavCard({
           </div>
         </nav>
 
-        {/* Zone 3: Language Switcher, Quiet Partners Link & Quick-Hide */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        {/* Zone 3: Language Switcher, Account Sync Chip, Lock/Sign Out & Quick-Hide */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div
             role="group"
             aria-label="Language selector"
@@ -381,7 +397,7 @@ export function FloatingNavCard({
           <button
             type="button"
             onClick={() => jump({ tab: 'partner' })}
-            className={`hidden sm:inline-flex items-center px-3 py-2 min-h-[38px] rounded-[4px] text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-calm cursor-pointer ${
+            className={`hidden xl:inline-flex items-center px-2.5 py-2 min-h-[38px] rounded-[4px] text-xs font-medium whitespace-nowrap shrink-0 transition-calm cursor-pointer ${
               activeTab === 'partner'
                 ? 'bg-linen text-forest-canopy font-semibold'
                 : 'text-moss-ink hover:text-forest-canopy hover:bg-canvas-ivory'
@@ -390,15 +406,81 @@ export function FloatingNavCard({
             {t.partnerPortalLabel}
           </button>
 
+          {/* Discreet Account + Encrypted Sync Status Badge */}
+          {authUser ? (
+            <div
+              title={
+                syncStatus === 'synced'
+                  ? 'Vault encrypted on this device and synced'
+                  : syncStatus === 'syncing'
+                  ? 'Encrypting and syncing...'
+                  : 'Encrypted locally on this device'
+              }
+              className="hidden md:inline-flex items-center gap-1 px-2 py-1.5 min-h-[36px] rounded-[4px] bg-[#035748] text-[#ede9e3] text-[11px] font-medium whitespace-nowrap shrink-0"
+            >
+              <Lock className="w-3 h-3 text-[#58eda2] shrink-0" aria-hidden="true" />
+              <span className="max-w-[78px] truncate font-mono">
+                {authUser.maskedIdentifier}
+              </span>
+              <span className="text-[#58eda2] border-l border-[#ede9e3]/25 pl-1.5 hidden xl:inline">
+                {syncStatus === 'syncing'
+                  ? language === 'mr'
+                    ? 'सिंक...'
+                    : language === 'hi'
+                    ? 'सिंक...'
+                    : 'Syncing'
+                  : syncStatus === 'local_only'
+                  ? language === 'mr'
+                    ? 'लोकल'
+                    : language === 'hi'
+                    ? 'लोकल'
+                    : 'Local'
+                  : language === 'mr'
+                  ? 'एनक्रिप्टेड'
+                  : language === 'hi'
+                  ? 'एन्क्रिप्टेड'
+                  : 'Synced'}
+              </span>
+            </div>
+          ) : isGuestMode ? (
+            <div className="hidden md:inline-flex items-center gap-1 px-2 py-1.5 min-h-[36px] rounded-[4px] bg-linen text-forest-canopy border border-forest-canopy/18 text-[11px] font-medium whitespace-nowrap shrink-0">
+              <span>{language === 'mr' ? 'ASHA गेस्ट' : language === 'hi' ? 'ASHA गेस्ट' : 'ASHA Guest'}</span>
+            </div>
+          ) : null}
+
+          {(authUser || isGuestMode) && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              title={
+                language === 'mr'
+                  ? 'लॉक करा / साइन आउट'
+                  : language === 'hi'
+                  ? 'लॉक / साइन आउट'
+                  : 'Lock & Sign Out'
+              }
+              className="inline-flex items-center gap-1 px-2 py-1.5 min-h-[36px] rounded-[4px] border border-forest-canopy/20 bg-paper-white text-forest-canopy text-xs font-medium whitespace-nowrap shrink-0 hover:bg-linen transition-calm cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">
+                {language === 'mr'
+                  ? 'साइन आउट'
+                  : language === 'hi'
+                  ? 'साइन आउट'
+                  : 'Sign Out'}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onQuickHide}
             title={t.quickHideTitle}
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 min-h-[38px] rounded-[4px] border border-forest-canopy/20 bg-canvas-ivory text-forest-canopy text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 hover:bg-forest-canopy hover:text-paper-white transition-calm cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1.5 min-h-[36px] rounded-[4px] border border-forest-canopy/20 bg-canvas-ivory text-forest-canopy text-xs font-medium whitespace-nowrap shrink-0 hover:bg-forest-canopy hover:text-paper-white transition-calm cursor-pointer"
           >
             <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden md:inline">{t.quickHideLabel}</span>
-            <span className="md:hidden">{t.quickHideMobileLabel}</span>
+            <span className="hidden 2xl:inline">{t.quickHideLabel}</span>
+            <span className="2xl:hidden">{t.quickHideMobileLabel}</span>
           </button>
         </div>
       </div>

@@ -4,6 +4,7 @@
 !.env.example
 *.local
 .secrets/
+.data/
 serviceAccountKey.json
 *firebase-adminsdk*.json
 *.pem

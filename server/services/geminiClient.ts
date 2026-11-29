@@ -285,6 +285,10 @@ export async function synthesizeSpeechWithGemini(options: {
 export const DOCTOR_PREP_GEMINI_SCHEMA = {
   type: Type.OBJECT,
   properties: {
+    response_mode: {
+      type: Type.STRING,
+      enum: ['standard_care_prep', 'emotional_support', 'crisis_intervention'],
+    },
     guardrail_triggered: { type: Type.BOOLEAN },
     guardrail_reason: { type: Type.STRING },
     urgent_red_flag: { type: Type.BOOLEAN },
@@ -298,8 +302,55 @@ export const DOCTOR_PREP_GEMINI_SCHEMA = {
       type: Type.STRING,
       enum: ['clinic_aam', 'pharmacy_generic', 'helpline', 'verified_doctor'],
     },
+    support_card: {
+      type: Type.OBJECT,
+      properties: {
+        warm_opening: { type: Type.STRING },
+        pause_and_breathe_note: { type: Type.STRING },
+        why_not_to_stop_help: { type: Type.STRING },
+        immediate_safe_steps: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              step_number: { type: Type.INTEGER },
+              title: { type: Type.STRING },
+              instruction: { type: Type.STRING },
+            },
+            required: ['step_number', 'title', 'instruction'],
+          },
+        },
+        words_to_say_script: { type: Type.STRING },
+        questions_for_counselor: { type: Type.ARRAY, items: { type: Type.STRING } },
+        helplines: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              name: { type: Type.STRING },
+              number: { type: Type.STRING },
+              availability: { type: Type.STRING },
+              note: { type: Type.STRING },
+            },
+            required: ['name', 'number', 'availability', 'note'],
+          },
+        },
+        audio_comfort_script: { type: Type.STRING },
+      },
+      required: [
+        'warm_opening',
+        'pause_and_breathe_note',
+        'why_not_to_stop_help',
+        'immediate_safe_steps',
+        'words_to_say_script',
+        'questions_for_counselor',
+        'helplines',
+        'audio_comfort_script',
+      ],
+    },
   },
   required: [
+    'response_mode',
     'guardrail_triggered',
     'urgent_red_flag',
     'non_diagnostic_notice',
@@ -389,6 +440,10 @@ export const SAKHI_CHAT_GEMINI_SCHEMA = {
     reply: { type: Type.STRING },
     spoken_summary: { type: Type.STRING },
     urgent_red_flag: { type: Type.BOOLEAN },
+    response_mode: {
+      type: Type.STRING,
+      enum: ['standard_care_prep', 'emotional_support', 'crisis_intervention'],
+    },
     suggested_actions: {
       type: Type.ARRAY,
       items: {

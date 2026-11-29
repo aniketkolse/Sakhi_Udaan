@@ -8,7 +8,42 @@ export const DoctorPrepRequestSchema = z.object({
   lifeStage: z.string().max(40).optional(),
 });
 
+export const AskResponseModeSchema = z.enum([
+  'standard_care_prep',
+  'emotional_support',
+  'crisis_intervention',
+]);
+
+export const MentalSupportCardSchema = z.object({
+  warm_opening: z.string().min(4),
+  pause_and_breathe_note: z.string().min(4),
+  why_not_to_stop_help: z.string().min(4),
+  immediate_safe_steps: z
+    .array(
+      z.object({
+        step_number: z.number().int().min(1).max(6),
+        title: z.string().min(2),
+        instruction: z.string().min(4),
+      })
+    )
+    .min(1),
+  words_to_say_script: z.string().min(4),
+  questions_for_counselor: z.array(z.string().min(2)).min(1),
+  helplines: z
+    .array(
+      z.object({
+        name: z.string().min(2),
+        number: z.string().min(2),
+        availability: z.string().min(2),
+        note: z.string().min(2),
+      })
+    )
+    .min(1),
+  audio_comfort_script: z.string().min(4),
+});
+
 export const DoctorPrepResponseSchema = z.object({
+  response_mode: AskResponseModeSchema.optional().default('standard_care_prep'),
   guardrail_triggered: z.boolean(),
   guardrail_reason: z.string().optional().default(''),
   urgent_red_flag: z.boolean(),
@@ -24,6 +59,7 @@ export const DoctorPrepResponseSchema = z.object({
     'helpline',
     'verified_doctor',
   ]),
+  support_card: MentalSupportCardSchema.optional(),
 });
 
 export const MedicineCheckRequestSchema = z.object({
@@ -135,6 +171,7 @@ export const SakhiChatResponseSchema = z.object({
   reply: z.string().min(2),
   spoken_summary: z.string().min(2),
   urgent_red_flag: z.boolean().default(false),
+  response_mode: AskResponseModeSchema.optional().default('standard_care_prep'),
   suggested_actions: z.array(SakhiChatNavActionSchema).max(3).default([]),
   follow_up_prompts: z.array(z.string().min(2).max(120)).max(3).default([]),
 });

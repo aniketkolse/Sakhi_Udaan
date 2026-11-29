@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  AskResponseMode,
   LanguageCode,
   SakhiChatNavAction,
   SakhiChatResponse,
@@ -51,6 +52,7 @@ interface ChatBubble {
   text: string;
   spokenSummary?: string;
   urgentRedFlag?: boolean;
+  responseMode?: AskResponseMode;
   actions?: SakhiChatNavAction[];
   followUps?: string[];
 }
@@ -73,6 +75,7 @@ interface CompactCopy {
   welcome: string;
   quickPrompts: string[];
   errorMsg: string;
+  call14416: string;
   call112: string;
   call181: string;
 }
@@ -96,6 +99,7 @@ const COPY: Record<LanguageCode, CompactCopy> = {
     welcome: 'Hi! Ask about Pune & Pimpri hospitals, Jan Aushadhi stores, local work, or schemes.',
     quickPrompts: ['Pimpri govt hospitals', 'Jan Aushadhi near me', 'Check fake job message'],
     errorMsg: 'Connection hiccup. Please try sending again.',
+    call14416: 'Call 14416 (Tele-MANAS)',
     call112: 'Call 112',
     call181: 'Call 181',
   },
@@ -117,6 +121,7 @@ const COPY: Record<LanguageCode, CompactCopy> = {
     welcome: 'नमस्कार ताई! पुणे व पिंपरीतील दवाखाने, जन औषधी, काम किंवा योजनेबद्दल विचारा.',
     quickPrompts: ['पिंपरी सरकारी हॉस्पिटल', 'स्वस्त जन औषधी दुकान', 'फसवा जॉब मेसेज तपासा'],
     errorMsg: 'नेटवर्क हळू होते. कृपया पुन्हा प्रयत्न करा.',
+    call14416: '14416 टेली-मानस',
     call112: '112 कॉल',
     call181: '181 कॉल',
   },
@@ -138,6 +143,7 @@ const COPY: Record<LanguageCode, CompactCopy> = {
     welcome: 'नमस्ते बहन! पुणे व पिंपरी के अस्पताल, जन औषधि, काम या योजना के बारे में पूछें।',
     quickPrompts: ['पिंपरी सरकारी अस्पताल', 'सस्ती जन औषधि दुकान', 'फर्जी जॉब मेसेज जांचें'],
     errorMsg: 'नेटवर्क धीमा था। कृपया फिर से भेजें।',
+    call14416: '14416 टेली-मानस',
     call112: '112 कॉल',
     call181: '181 कॉल',
   },
@@ -305,6 +311,7 @@ export function SakhiAiPanel({
           text: data.reply,
           spokenSummary: data.spoken_summary || data.reply,
           urgentRedFlag: data.urgent_red_flag,
+          responseMode: data.response_mode,
           actions: data.suggested_actions?.slice(0, 2),
           followUps: data.follow_up_prompts?.slice(0, 2),
         },
@@ -646,24 +653,70 @@ export function SakhiAiPanel({
                     : 'bg-paper-white text-forest-canopy border border-forest-canopy/10'
                 }`}
               >
-                {!isUser && msg.urgentRedFlag && (
-                  <div className="bg-red-50 border border-red-200 rounded-[6px] p-2.5 flex flex-wrap items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 text-red-700 shrink-0" aria-hidden="true" />
-                    <a
-                      href="tel:112"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-red-700 text-white text-xs font-medium"
+                {!isUser &&
+                  (msg.urgentRedFlag ||
+                    msg.responseMode === 'crisis_intervention' ||
+                    msg.responseMode === 'emotional_support') && (
+                    <div
+                      className={`rounded-[6px] p-2.5 flex flex-wrap items-center gap-1.5 border ${
+                        msg.responseMode === 'crisis_intervention'
+                          ? 'bg-[#013126] border-[#58eda2]/40 text-[#ede9e3]'
+                          : msg.responseMode === 'emotional_support'
+                            ? 'bg-[#f5fff9] border-[#028c74]/35 text-[#013126]'
+                            : 'bg-red-50 border-red-200 text-red-900'
+                      }`}
                     >
-                      <PhoneCall className="w-3 h-3" aria-hidden="true" />
-                      {c.call112}
-                    </a>
-                    <a
-                      href="tel:181"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-white border border-red-300 text-red-900 text-xs font-medium"
-                    >
-                      {c.call181}
-                    </a>
-                  </div>
-                )}
+                      <AlertTriangle
+                        className={`w-4 h-4 shrink-0 ${
+                          msg.responseMode === 'crisis_intervention'
+                            ? 'text-[#58eda2]'
+                            : msg.responseMode === 'emotional_support'
+                              ? 'text-[#028c74]'
+                              : 'text-red-700'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      {(msg.responseMode === 'crisis_intervention' ||
+                        msg.responseMode === 'emotional_support') && (
+                        <a
+                          href="tel:14416"
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs font-semibold ${
+                            msg.responseMode === 'crisis_intervention'
+                              ? 'bg-[#58eda2] text-[#013126]'
+                              : 'bg-[#028c74] text-[#f5fff9]'
+                          }`}
+                        >
+                          <PhoneCall className="w-3 h-3" aria-hidden="true" />
+                          {c.call14416}
+                        </a>
+                      )}
+                      {msg.urgentRedFlag && (
+                        <a
+                          href="tel:112"
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs font-medium ${
+                            msg.responseMode === 'crisis_intervention'
+                              ? 'bg-[#035748] text-[#ede9e3] border border-[#ede9e3]/25'
+                              : 'bg-red-700 text-white'
+                          }`}
+                        >
+                          <PhoneCall className="w-3 h-3" aria-hidden="true" />
+                          {c.call112}
+                        </a>
+                      )}
+                      <a
+                        href="tel:181"
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs font-medium ${
+                          msg.responseMode === 'crisis_intervention'
+                            ? 'bg-[#ede9e3] text-[#013126]'
+                            : msg.responseMode === 'emotional_support'
+                              ? 'bg-[#ede9e3] border border-[#013126]/20 text-[#013126]'
+                              : 'bg-white border border-red-300 text-red-900'
+                        }`}
+                      >
+                        {c.call181}
+                      </a>
+                    </div>
+                  )}
 
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-[13.5px] sm:text-sm leading-relaxed whitespace-pre-line">

@@ -161,4 +161,16 @@ export const SUNITA_TAI_DEMO_VAULT: PrivateLocalVault = {
     ],
   },
   startedPathwayIds: ['scheme-umed-bachat-gat'],
+  savedMapPins: ['pin-jan-aushadhi-pirangut', 'pin-palna-pirangut'],
+  completedReferrals: ['pin-aam-paud'],
+  medicineHistory: [
+    { dateISO: '2026-11-24', query: 'Ferrous Ascorbate + Folic Acid (Jan Aushadhi)' },
+  ],
+  scamCheckHistory: [
+    { dateISO: '2026-11-22', verdict: 'RED', snippet: 'Pay Rs. 499 fee for WFH packing job' },
+  ],
+  askHistory: [
+    'Postpartum iron & calcium spacing',
+    '6-week immunization prep at Paud PHC',
+  ],
 };

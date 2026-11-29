@@ -1,4 +1,5 @@
 import type {
+  EncryptedVaultEnvelope,
   ImpactAggregates,
   LanguageCode,
   VerifiedMapPin,
@@ -16,6 +17,7 @@ interface PartnerImpactPortalProps {
   aggregates: ImpactAggregates;
   recentEvents: ZeroPiiImpactEvent[];
   lastSentPayload: Record<string, unknown>;
+  lastEncryptedEnvelope?: EncryptedVaultEnvelope | null;
   onResourcePublished: (newPin: VerifiedMapPin) => void;
 }
 
@@ -24,6 +26,7 @@ export function PartnerImpactPortal({
   aggregates,
   recentEvents,
   lastSentPayload,
+  lastEncryptedEnvelope,
   onResourcePublished,
 }: PartnerImpactPortalProps) {
   const tp = TABS_STRINGS[language].partner;
@@ -50,11 +53,12 @@ export function PartnerImpactPortal({
         {/* 1. 4 Animated SVG Outcome Rings */}
         <OutcomeRingStats language={language} aggregates={aggregates} />
 
-        {/* 2. Collapsible Pine Panel Zero-PII Telemetry Inspector */}
+        {/* 2. Collapsible Pine Panel Zero-PII Telemetry & Encrypted Vault Envelope Inspector */}
         <ZeroPiiInspector
           language={language}
           lastSentPayload={lastSentPayload}
           recentEvents={recentEvents}
+          lastEncryptedEnvelope={lastEncryptedEnvelope}
         />
 
         {/* 3. Firebase Google Sign-In Gated Submit Verified Resource Form */}

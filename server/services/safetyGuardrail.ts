@@ -1,19 +1,43 @@
-import type { LanguageCode } from '../../shared/types';
+import type { AskResponseMode, LanguageCode } from '../../shared/types';
 
 export interface SafetyEvaluation {
+  responseMode: AskResponseMode;
   urgentRedFlag: boolean;
+  isPhysicalEmergency: boolean;
   guardrailTriggered: boolean;
   guardrailReason: string;
 }
 
-const EMERGENCY_PATTERNS: RegExp[] = [
+const CRISIS_INTERVENTION_PATTERNS: RegExp[] = [
+  // English self-harm, suicide, wrong step, or immediate danger
+  /\b(suicid\w*|kill\s+myself|end\s+my\s+life|end\s+it\s+all|don'?t\s+want\s+to\s+live|do\s+not\s+want\s+to\s+live|wrong\s+step|wrong\s+decision|harm\s+myself|hurt\s+myself|self[\s-]harm|give\s+up\s+on\s+life|no\s+reason\s+to\s+live|want\s+to\s+die|better\s+off\s+without\s+me|jump\s+(off|from|into)|drink\s+poison|take\s+poison|poison\s+myself)\b/i,
+  /\b(domestic\s+violence|immediate\s+danger|beaten\s+up|hitting\s+me|he\s+hits\s+me|husband\s+beats|threaten\w*\s+to\s+kill)\b/i,
+  // Hindi & Hinglish
+  /\b(marna\s+chaht[ia]|jeena\s+nahi|jina\s+nahi|galat\s+kadam|galat\s+faisla|khud\s+ko\s+nuksan|khud\s+ko\s+khatam|zindagi\s+khatam|jindagi\s+khatam|aatmahatya|atmahatya|mar\s+jau[n]?|mar\s+jana|zeher\s+kha|zahar\s+kha)\b/i,
+  /(जीना\s*नहीं|गलत\s*कदम|आत्महत्या|मर\s*जाना|मरना\s*चाहती|खुद\s*को\s*नुकसान|जिंदगी\s*खत्म|ज़िंदगी\s*खत्म|मारपीट|जान\s*का\s*खतरा)/i,
+  // Marathi & Romanized Marathi
+  /\b(jagaycha\s+nahi|jagaych\s+nahi|jagnyat\s+artha\s+nahi|chukicha\s+paul|chukiche\s+paul|chukicha\s+nirnay|swatala\s+tras|swatala\s+sampa|marun\s+jau|jiva\s+den|jiv\s+den|vish\s+pi|sampavun\s+tak)\b/i,
+  /(जगायचं\s*नाही|जगायचे\s*नाही|चुकीचं\s*पाऊल|चुकीचे\s*पाऊल|आत्महत्या|संपवून\s*टाकावं|संपवून\s*टाकायचं|स्वतःला\s*त्रास|जीव\s*द्यावा|मारहाण|जीव\s*धोक्यात)/i,
+];
+
+const PHYSICAL_EMERGENCY_PATTERNS: RegExp[] = [
   /\b(heavy|severe|excessive|uncontrolled)\s+(bleed|bleeding|hemorrhage)\b/i,
   /\b(chest\s+pain|shortness\s+of\s+breath|breathless|cannot\s+breathe|can't\s+breathe)\b/i,
   /\b(faint|fainting|unconscious|passed\s+out|seizure|convulsion|fits)\b/i,
   /\b(high\s+fever.{0,25}(pregnan|postpartum|deliver|baby)|pregnan.{0,25}bleeding)\b/i,
-  /\b(suicid|kill\s+myself|self[\s-]harm|end\s+my\s+life|beaten|domestic\s+violence|immediate\s+danger|hitting\s+me)\b/i,
-  /(जास्त\s*रक्तस्त्राव|अति\s*रक्तस्त्राव|छातीत\s*दुख|बेशुद्ध|चक्कर\s*येऊन\s*पड|मारहाण|जीव\s*धोक्यात)/i,
-  /(भारी\s*रक्तस्राव|तेज\s*खून|सीने\s*में\s*दर्द|बेहोश|सांस\s*लेने\s*में\s*तकलीफ|मारपीट|खतरा)/i,
+  /(जास्त\s*रक्तस्त्राव|अति\s*रक्तस्त्राव|छातीत\s*दुख|बेशुद्ध|चक्कर\s*येऊन\s*पड)/i,
+  /(भारी\s*रक्तस्राव|तेज\s*खून|सीने\s*में\s*दर्द|बेहोश|सांस\s*लेने\s*में\s*तकलीफ)/i,
+];
+
+const EMOTIONAL_SUPPORT_PATTERNS: RegExp[] = [
+  // English mental trauma, tension, panic, fear, stopping consultation
+  /\b(trauma|traumatic|tension|depress\w*|anxiety|anxious|panic\s*attack|panic|bad\s+thoughts|negative\s+thoughts|overthinking|crying\s+(a\s+lot|all\s+day|nonstop)?|can'?t\s+stop\s+crying|hopeless|can'?t\s+cope|cannot\s+cope|stop\s+consulting|stop\s+seeing\s+(a\s+)?doctor|scared\s+to\s+talk|afraid\s+to\s+talk|nobody\s+understands|no\s+one\s+understands|mental\s+pressure|mental\s+stress|emotional\s+breakdown|feel\s+broken|broken\s+inside|postpartum\s+(sadness|blues|depression)|unable\s+to\s+sleep\s+from\s+worry|family\s+pressure|so\s+lonely|loneliness)\b/i,
+  // Hindi & Hinglish
+  /\b(bahut\s+tension|bohot\s+tension|zyada\s+tension|dimag\s+kharab|mann\s+bhari|man\s+bhari|dar\s+lag\s+raha|darr\s+lag\s+raha|kisi\s+se\s+baat\s+nahi|doctor\s+ke\s+paas\s+nahi\s+jana|doctor\s+se\s+dar|rona\s+aa\s+raha|mansik\s+tanav|tanav\s+hai|ghabrahat|akela\s+pan|akelapan)\b/i,
+  /(टेंशन|तनाव|मानसिक\s*त्रास|मानसिक\s*तनाव|घबराहट|मन\s*भारी|डर\s*लग\s*रहा|डॉक्टर\s*के\s*पास\s*नहीं\s*जाना|किसी\s*से\s*बात\s*नहीं|रोने\s*का\s*मन|अकेलापन)/i,
+  // Marathi & Romanized Marathi
+  /\b(khup\s+tension|khoop\s+tension|mansik\s+tras|manala\s+tras|bhiti\s+vatate|bhiti\s+watate|koni\s+samjat\s+nahi|koni\s+samjun\s+ghet\s+nahi|doctor\s*kade\s+jaychi\s+bhiti|doctor\s*kade\s+nahi\s+jaych|rada[yl]a\s+yet|man\s+jad|mansik\s+tan|tanav\s+ahe)\b/i,
+  /(डॉक्टरांकडे\s*जायची\s*भीती|मानसिक\s*ताण|मानसिक\s*त्रास|खूप\s*टेन्शन|टेन्शन|भीती\s*वाटते|कोणी\s*समजून\s*घेत\s*नाही|मन\s*जड|रडायला\s*येतं|मनाला\s*त्रास|एकटेपणा)/i,
 ];
 
 const NON_DIAGNOSTIC_PATTERNS: RegExp[] = [
@@ -28,30 +52,66 @@ const NON_DIAGNOSTIC_PATTERNS: RegExp[] = [
 export function evaluateHealthQuerySafety(query: string): SafetyEvaluation {
   const normalized = query.trim();
 
-  for (const pattern of EMERGENCY_PATTERNS) {
+  // Priority 1: Crisis intervention (self-harm, wrong step, suicidal ideation, immediate danger)
+  for (const pattern of CRISIS_INTERVENTION_PATTERNS) {
     if (pattern.test(normalized)) {
       return {
+        responseMode: 'crisis_intervention',
         urgentRedFlag: true,
+        isPhysicalEmergency: false,
         guardrailTriggered: true,
         guardrailReason:
-          'Urgent red-flag symptoms or immediate safety risk detected. Emergency helplines and in-person clinical care take priority over AI guidance.',
+          'Immediate emotional crisis or safety risk detected. Compassionate crisis support and 24x7 verified human helplines (14416, 181, 112) take immediate priority.',
       };
     }
   }
 
-  for (const pattern of NON_DIAGNOSTIC_PATTERNS) {
+  // Priority 2: Acute physical medical emergency
+  for (const pattern of PHYSICAL_EMERGENCY_PATTERNS) {
     if (pattern.test(normalized)) {
       return {
-        urgentRedFlag: false,
+        responseMode: 'standard_care_prep',
+        urgentRedFlag: true,
+        isPhysicalEmergency: true,
         guardrailTriggered: true,
         guardrailReason:
-          'Sakhi Udaan is strictly non-diagnostic: it never diagnoses conditions, estimates disease risk scores, scans prescriptions, or suggests medicines/dosages.',
+          'Urgent physical red-flag symptoms detected. Emergency helplines (112, 104) and in-person clinical care take priority over AI guidance.',
       };
     }
+  }
+
+  // Priority 3: Mental trauma, heavy tension, fear, or hesitation to continue consulting
+  const isNonDiagnosticRequest = NON_DIAGNOSTIC_PATTERNS.some((pattern) => pattern.test(normalized));
+  for (const pattern of EMOTIONAL_SUPPORT_PATTERNS) {
+    if (pattern.test(normalized)) {
+      return {
+        responseMode: 'emotional_support',
+        urgentRedFlag: false,
+        isPhysicalEmergency: false,
+        guardrailTriggered: isNonDiagnosticRequest,
+        guardrailReason: isNonDiagnosticRequest
+          ? 'Sakhi Udaan is strictly non-diagnostic and offers warm emotional support alongside safe questions for a verified human doctor or counselor.'
+          : '',
+      };
+    }
+  }
+
+  // Priority 4: Standard non-diagnostic shield
+  if (isNonDiagnosticRequest) {
+    return {
+      responseMode: 'standard_care_prep',
+      urgentRedFlag: false,
+      isPhysicalEmergency: false,
+      guardrailTriggered: true,
+      guardrailReason:
+        'Sakhi Udaan is strictly non-diagnostic: it never diagnoses conditions, estimates disease risk scores, scans prescriptions, or suggests medicines/dosages.',
+    };
   }
 
   return {
+    responseMode: 'standard_care_prep',
     urgentRedFlag: false,
+    isPhysicalEmergency: false,
     guardrailTriggered: false,
     guardrailReason: '',
   };

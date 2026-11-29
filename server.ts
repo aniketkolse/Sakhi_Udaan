@@ -5,6 +5,8 @@ import http from 'http';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import apiRouter from './server/routes/apiRouter';
+import authRouter from './server/routes/auth';
+import vaultRouter from './server/routes/vault';
 import { attachLiveVoiceServer } from './server/services/liveVoiceBridge';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -51,6 +53,8 @@ async function startServer() {
   // Allow up to 12MB JSON payload for /api/transcribe base64 audio clips
   app.use(express.json({ limit: '12mb' }));
 
+  app.use('/api/auth', apiRateLimiter, authRouter);
+  app.use('/api/vault', apiRateLimiter, vaultRouter);
   app.use('/api', apiRateLimiter, apiRouter);
 
   // Never let unmatched /api/* routes fall through to HTML index.html

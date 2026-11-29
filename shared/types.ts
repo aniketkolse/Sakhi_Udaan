@@ -46,8 +46,39 @@ export interface KaamParichayDraft {
   thirtyDayPlan: ThirtyDayStep[];
 }
 
+export type AuthType = 'phone' | 'username';
+
+export type VaultSyncStatus = 'idle' | 'syncing' | 'synced' | 'local_only' | 'guest';
+
+export interface AuthUser {
+  userId: string;
+  authType: AuthType;
+  maskedIdentifier: string;
+  displayName?: string;
+  encryptionSalt: string;
+  isDemo?: boolean;
+}
+
+export interface EncryptedVaultEnvelope {
+  encryptedPayload: string;
+  iv: string;
+  schemaVersion: '2.0';
+  updatedAtISO: string;
+}
+
+export interface SavedScamCheckItem {
+  dateISO: string;
+  verdict: 'GREEN' | 'AMBER' | 'RED';
+  snippet: string;
+}
+
+export interface SavedMedicineHistoryItem {
+  dateISO: string;
+  query: string;
+}
+
 export interface PrivateLocalVault {
-  schemaVersion: '1.0';
+  schemaVersion: '1.0' | '2.0';
   pinEnabled: boolean;
   discreetMode: boolean;
   liteMode: boolean;
@@ -64,6 +95,11 @@ export interface PrivateLocalVault {
   preventiveReminders: PreventiveReminder[];
   kaamParichayDraft?: KaamParichayDraft;
   startedPathwayIds: string[];
+  savedMapPins?: string[];
+  completedReferrals?: string[];
+  medicineHistory?: SavedMedicineHistoryItem[];
+  scamCheckHistory?: SavedScamCheckItem[];
+  askHistory?: string[];
 }
 
 export type MapLayerCategory =
@@ -172,7 +208,37 @@ export interface HelplineItem {
   lastUpdatedISO: string;
 }
 
+export type AskResponseMode =
+  | 'standard_care_prep'
+  | 'emotional_support'
+  | 'crisis_intervention';
+
+export interface MentalSupportStep {
+  step_number: number;
+  title: string;
+  instruction: string;
+}
+
+export interface MentalSupportHelpline {
+  name: string;
+  number: string;
+  availability: string;
+  note: string;
+}
+
+export interface MentalSupportCard {
+  warm_opening: string;
+  pause_and_breathe_note: string;
+  why_not_to_stop_help: string;
+  immediate_safe_steps: MentalSupportStep[];
+  words_to_say_script: string;
+  questions_for_counselor: string[];
+  helplines: MentalSupportHelpline[];
+  audio_comfort_script: string;
+}
+
 export interface DoctorPrepResponse {
+  response_mode: AskResponseMode;
   guardrail_triggered: boolean;
   guardrail_reason?: string;
   urgent_red_flag: boolean;
@@ -183,8 +249,11 @@ export interface DoctorPrepResponse {
   questions_for_doctor: string[];
   what_to_note_before_visit: string[];
   recommended_service_category: 'clinic_aam' | 'pharmacy_generic' | 'helpline' | 'verified_doctor';
+  support_card?: MentalSupportCard;
   source_mode?: 'gemini' | 'fallback';
 }
+
+export type AskPrepareResponse = DoctorPrepResponse;
 
 export interface MedicineCheckResponse {
   matched: boolean;
@@ -297,6 +366,7 @@ export interface SakhiChatResponse {
   reply: string;
   spoken_summary: string;
   urgent_red_flag: boolean;
+  response_mode?: AskResponseMode;
   suggested_actions: SakhiChatNavAction[];
   follow_up_prompts: string[];
   source_mode?: 'gemini' | 'fallback';

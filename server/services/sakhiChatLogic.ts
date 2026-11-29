@@ -139,7 +139,81 @@ export function buildSakhiChatFallback(
   const lower = message.toLowerCase();
   const safety = evaluateHealthQuerySafety(message);
 
-  // 1. Emergency Red Flag Override
+  // 1a. Immediate Mental Health / Self-Harm Crisis Intervention (ZERO DELAY)
+  if (safety.responseMode === 'crisis_intervention') {
+    if (language === 'mr') {
+      return {
+        reply:
+          'ताई, तुम्ही एकट्या नाही आहात — कृपया कोणतेही चुकीचे पाऊल उचलू नका. ६० सेकंद थांबा, दीर्घ श्वास घ्या आणि आत्ताच 14416 (टेली-मानस मोफत मराठी समुपदेशन), 181 (महिला मदत) किंवा 112 वर कॉल करा.',
+        spoken_summary:
+          'ताई, कृपया एक क्षण थांबा. तुम्ही एकट्या नाही आहात. आत्ताच १४४१६ या मोफत क्रमांकावर फोन करा, ते शांतपणे तुमचे ऐकून मदत करतील.',
+        urgent_red_flag: true,
+        response_mode: 'crisis_intervention',
+        suggested_actions: [
+          {
+            label: 'शांत आधार व सुरक्षित पावले उघडा',
+            tab: 'ask',
+            askSub: 'prep',
+          },
+          {
+            label: 'महिला डॉक्टर / समुपदेशकांशी बोला',
+            tab: 'ask',
+            askSub: 'video',
+          },
+        ],
+        follow_up_prompts: ['सखी वन स्टॉप सेंटर कुठे आहे?', '१४४१६ वर काय बोलावे?'],
+        source_mode: 'fallback',
+      };
+    }
+    if (language === 'hi') {
+      return {
+        reply:
+          'बहन, आप अकेली नहीं हैं — कृपया कोई भी गलत कदम न उठाएं। 60 सेकंड रुकें, गहरी सांस लें और अभी 14416 (टेली-मानस मुफ़्त हिंदी काउंसलिंग), 181 (महिला हेल्पलाइन) या 112 पर कॉल करें।',
+        spoken_summary:
+          'बहन, कृपया एक पल रुकें। आप अकेली नहीं हैं। अभी 14416 पर मुफ़्त फोन करें, वे शांति से आपकी बात सुनकर मदद करेंगे।',
+        urgent_red_flag: true,
+        response_mode: 'crisis_intervention',
+        suggested_actions: [
+          {
+            label: 'शांत सहारा व सुरक्षित कदम खोलें',
+            tab: 'ask',
+            askSub: 'prep',
+          },
+          {
+            label: 'महिला डॉक्टर / काउंसलर से बात करें',
+            tab: 'ask',
+            askSub: 'video',
+          },
+        ],
+        follow_up_prompts: ['सखी वन स्टॉप सेंटर कहाँ है?', '14416 पर क्या बोलें?'],
+        source_mode: 'fallback',
+      };
+    }
+    return {
+      reply:
+        'Sister, you are not alone — please pause right now and do not take any harmful step. Take a slow breath for 60 seconds and call 14416 (Tele-MANAS free 24x7 counseling), 181 (Women Helpline), or 112 immediately.',
+      spoken_summary:
+        'Sister, please pause for a moment. You are not alone. Call 14416 right now — a free, private counselor is awake and ready to listen.',
+      urgent_red_flag: true,
+      response_mode: 'crisis_intervention',
+      suggested_actions: [
+        {
+          label: 'Open Crisis Support & Safe Steps',
+          tab: 'ask',
+          askSub: 'prep',
+        },
+        {
+          label: 'Talk to a Verified Doctor / Counselor',
+          tab: 'ask',
+          askSub: 'video',
+        },
+      ],
+      follow_up_prompts: ['What words can I say on 14416?', 'Where is Sakhi One Stop Centre?'],
+      source_mode: 'fallback',
+    };
+  }
+
+  // 1b. Acute Physical Medical Emergency Override
   if (safety.urgentRedFlag) {
     if (language === 'mr') {
       return {
@@ -148,6 +222,7 @@ export function buildSakhiChatFallback(
         spoken_summary:
           'कृपया लगेच 112 किंवा 181 वर फोन करा आणि जवळच्या 24 तास सरकारी रुग्णालयात जा.',
         urgent_red_flag: true,
+        response_mode: 'standard_care_prep',
         suggested_actions: [
           {
             label: 'YCM हॉस्पिटल पिंपरी (नकाशावर पहा)',
@@ -173,6 +248,7 @@ export function buildSakhiChatFallback(
         spoken_summary:
           'कृपया तुरंत 112 या 181 पर कॉल करें और पास के 24 घंटे सरकारी अस्पताल जाएं।',
         urgent_red_flag: true,
+        response_mode: 'standard_care_prep',
         suggested_actions: [
           {
             label: 'YCM अस्पताल पिंपरी (नक्शे पर देखें)',
@@ -197,6 +273,7 @@ export function buildSakhiChatFallback(
       spoken_summary:
         'Please call 112 or 181 right away and go to the nearest 24-hour government hospital.',
       urgent_red_flag: true,
+      response_mode: 'standard_care_prep',
       suggested_actions: [
         {
           label: 'Show YCM Hospital Pimpri on Map',
@@ -212,6 +289,80 @@ export function buildSakhiChatFallback(
         },
       ],
       follow_up_prompts: ['Where is Sakhi One Stop Centre Pune?', 'How can I talk to a female doctor?'],
+      source_mode: 'fallback',
+    };
+  }
+
+  // 1c. Emotional Support Mode (Mental Trauma, Tension, Fear, Hesitation to Consult)
+  if (safety.responseMode === 'emotional_support') {
+    if (language === 'mr') {
+      return {
+        reply:
+          'ताई, मनावर खूप ताण किंवा भीती येणे ही तुमची चूक नाही. कृपया भीतीमुळे डॉक्टर किंवा समुपदेशकाशी बोलणे थांबवू नका — टेली-मानस 14416 वर २४x७ मोफत आणि गोपनीय मराठी समुपदेशन उपलब्ध आहे.',
+        spoken_summary:
+          'ताई, मनाचा ताण एकट्याने सहन करू नका. १४४१६ वर मोफत आणि गोपनीय मराठी समुपदेशन उपलब्ध आहे, किंवा महिला डॉक्टरांशी बोला.',
+        urgent_red_flag: false,
+        response_mode: 'emotional_support',
+        suggested_actions: [
+          {
+            label: 'मानसिक आधार व सुरक्षित प्रश्न पहा',
+            tab: 'ask',
+            askSub: 'prep',
+          },
+          {
+            label: 'महिला डॉक्टर / समुपदेशकांशी बोला',
+            tab: 'ask',
+            askSub: 'video',
+          },
+        ],
+        follow_up_prompts: ['डॉक्टरांशी कसे बोलावे?', 'जवळचे सरकारी दवाखाने दाखवा'],
+        source_mode: 'fallback',
+      };
+    }
+    if (language === 'hi') {
+      return {
+        reply:
+          'बहन, मन पर भारी तनाव या डर महसूस होना आपकी गलती नहीं है। कृपया झिझक के कारण डॉक्टर या काउंसलर से बात करना बंद न करें — टेली-मानस 14416 पर 24x7 मुफ़्त और गोपनीय हिंदी मदद मिलती है।',
+        spoken_summary:
+          'बहन, आप अकेली नहीं हैं। कृपया काउंसलिंग बंद न करें — 14416 पर मुफ़्त और गोपनीय हिंदी मदद 24 घंटे उपलब्ध है।',
+        urgent_red_flag: false,
+        response_mode: 'emotional_support',
+        suggested_actions: [
+          {
+            label: 'मानसिक सहारा व सवाल तैयार करें',
+            tab: 'ask',
+            askSub: 'prep',
+          },
+          {
+            label: 'महिला डॉक्टर से बात करें',
+            tab: 'ask',
+            askSub: 'video',
+          },
+        ],
+        follow_up_prompts: ['काउंसलर से क्या पूछें?', 'पास का सरकारी अस्पताल दिखाएं'],
+        source_mode: 'fallback',
+      };
+    }
+    return {
+      reply:
+        'Sister, carrying heavy tension or fear is exhausting, and it is never your fault. Please do not stop consulting — free, private 24x7 counselors on Tele-MANAS (14416) and verified female doctors here listen without judgment.',
+      spoken_summary:
+        'Sister, you do not have to carry heavy tension alone. Please keep your doctor or counselor support going — 14416 is free and private 24 hours a day.',
+      urgent_red_flag: false,
+      response_mode: 'emotional_support',
+      suggested_actions: [
+        {
+          label: 'Open Emotional Support & Safe Steps',
+          tab: 'ask',
+          askSub: 'prep',
+        },
+        {
+          label: 'Talk to a Verified Female Doctor',
+          tab: 'ask',
+          askSub: 'video',
+        },
+      ],
+      follow_up_prompts: ['Prepare gentle counselor questions', 'Show nearest free govt clinics'],
       source_mode: 'fallback',
     };
   }

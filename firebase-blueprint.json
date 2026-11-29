@@ -111,6 +111,43 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["eventType", "category", "districtBucket", "monthBucket", "createdAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Server-managed account metadata with scrypt password hash, hashed identifier lookup, and client encryption salt. Direct public client access is strictly denied.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "authType": { "type": "string", "enum": ["phone", "username"] },
+        "phoneHash": { "type": "string", "maxLength": 64 },
+        "usernameHash": { "type": "string", "maxLength": 64 },
+        "maskedIdentifier": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "displayName": { "type": "string", "maxLength": 60 },
+        "language": { "type": "string", "enum": ["en", "mr", "hi"] },
+        "passwordHash": { "type": "string", "minLength": 32, "maxLength": 256 },
+        "encryptionSalt": { "type": "string", "minLength": 16, "maxLength": 128 },
+        "createdAtISO": { "type": "string", "minLength": 10, "maxLength": 32 }
+      },
+      "required": [
+        "userId",
+        "authType",
+        "maskedIdentifier",
+        "passwordHash",
+        "encryptionSalt",
+        "createdAtISO"
+      ]
+    },
+    "UserEncryptedVault": {
+      "title": "UserEncryptedVault",
+      "description": "Zero-knowledge AES-256-GCM ciphertext envelope encrypted client-side. Contains no plaintext health notes or personal details. Direct public client access is strictly denied.",
+      "type": "object",
+      "properties": {
+        "encryptedPayload": { "type": "string", "minLength": 16, "maxLength": 650000 },
+        "iv": { "type": "string", "minLength": 12, "maxLength": 48 },
+        "schemaVersion": { "type": "string", "enum": ["2.0"] },
+        "updatedAtISO": { "type": "string", "minLength": 10, "maxLength": 40 }
+      },
+      "required": ["encryptedPayload", "iv", "schemaVersion", "updatedAtISO"]
     }
   },
   "firestore": {
@@ -129,6 +166,14 @@
     "/impact_events/{eventId}": {
       "schema": { "$ref": "#/entities/ImpactEvent" },
       "description": "Write-only strictly Zero-PII telemetry events."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Server-only account records (hashed identifiers + scrypt password hashes). Direct client access denied."
+    },
+    "/user_encrypted_vaults/{userId}": {
+      "schema": { "$ref": "#/entities/UserEncryptedVault" },
+      "description": "Server-only AES-256-GCM encrypted user history envelopes (zero plaintext). Direct client access denied."
     }
   }
 }
