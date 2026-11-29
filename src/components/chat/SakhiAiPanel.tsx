@@ -78,6 +78,12 @@ interface CompactCopy {
   call14416: string;
   call112: string;
   call181: string;
+  youLabel: string;
+  ariaAutoSpeakOn: string;
+  ariaAutoSpeakOff: string;
+  ariaReadAloud: string;
+  ariaStopAudio: string;
+  ariaClosePanel: string;
 }
 
 const COPY: Record<LanguageCode, CompactCopy> = {
@@ -102,6 +108,12 @@ const COPY: Record<LanguageCode, CompactCopy> = {
     call14416: 'Call 14416 (Tele-MANAS)',
     call112: 'Call 112',
     call181: 'Call 181',
+    youLabel: 'You',
+    ariaAutoSpeakOn: 'Mute auto voice reply',
+    ariaAutoSpeakOff: 'Enable auto voice reply',
+    ariaReadAloud: 'Read aloud',
+    ariaStopAudio: 'Stop audio',
+    ariaClosePanel: 'Close Sakhi AI',
   },
   mr: {
     title: 'सखी AI',
@@ -124,6 +136,12 @@ const COPY: Record<LanguageCode, CompactCopy> = {
     call14416: '14416 टेली-मानस',
     call112: '112 कॉल',
     call181: '181 कॉल',
+    youLabel: 'तुम्ही',
+    ariaAutoSpeakOn: 'आपोआप वाचणे बंद करा',
+    ariaAutoSpeakOff: 'आपोआप वाचणे सुरू करा',
+    ariaReadAloud: 'मोठ्याने वाचा',
+    ariaStopAudio: 'आवाज थांबवा',
+    ariaClosePanel: 'सखी AI बंद करा',
   },
   hi: {
     title: 'सखी AI',
@@ -146,6 +164,12 @@ const COPY: Record<LanguageCode, CompactCopy> = {
     call14416: '14416 टेली-मानस',
     call112: '112 कॉल',
     call181: '181 कॉल',
+    youLabel: 'आप',
+    ariaAutoSpeakOn: 'अपने आप पढ़ना बंद करें',
+    ariaAutoSpeakOff: 'अपने आप पढ़ना शुरू करें',
+    ariaReadAloud: 'ज़ोर से पढ़ें',
+    ariaStopAudio: 'आवाज़ रोकें',
+    ariaClosePanel: 'सखी AI बंद करें',
   },
 };
 
@@ -188,9 +212,28 @@ export function SakhiAiPanel({
   const [liveUserCaption, setLiveUserCaption] = useState('');
   const [liveAiCaption, setLiveAiCaption] = useState('');
   const liveHandleRef = useRef<LiveVoiceHandle | null>(null);
+  // Two-way live voice needs GEMINI_API_KEY on the server; hide the control if absent.
+  const [liveVoiceConfigured, setLiveVoiceConfigured] = useState(true);
 
   const [notice, setNotice] = useState<string | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch('/api/voice-status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { liveVoiceConfigured?: boolean } | null) => {
+        if (!cancelled && data && typeof data.liveVoiceConfigured === 'boolean') {
+          setLiveVoiceConfigured(data.liveVoiceConfigured);
+        }
+      })
+      .catch(() => {
+        /* keep the control available if status cannot be read */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Automatically sync chat language when user toggles EN / मराठी / हिन्दी
   useEffect(() => {
@@ -553,29 +596,31 @@ export function SakhiAiPanel({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {/* Real-Time Live Voice Call Button (gemini-3.8-live) */}
-          <button
-            type="button"
-            onClick={() => void handleToggleLiveVoice()}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[34px] rounded-[4px] text-xs font-medium transition-calm cursor-pointer whitespace-nowrap ${
-              liveStatus === 'live'
-                ? 'bg-red-600 text-white hover:bg-red-700'
-                : 'bg-[#86efac] text-[#013126] hover:bg-[#58eda2]'
-            }`}
-          >
-            {liveStatus === 'live' ? (
-              <PhoneOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            ) : (
-              <AudioLines className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            )}
-            <span>
-              {liveStatus === 'live'
-                ? c.liveStop
-                : liveStatus === 'connecting'
-                  ? c.liveConnecting
-                  : c.liveStart}
-            </span>
-          </button>
+          {/* Real-Time Live Voice Call Button (gemini-3.8-live) — only when Gemini key is configured */}
+          {liveVoiceConfigured && (
+            <button
+              type="button"
+              onClick={() => void handleToggleLiveVoice()}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[34px] rounded-[4px] text-xs font-medium transition-calm cursor-pointer whitespace-nowrap ${
+                liveStatus === 'live'
+                  ? 'bg-red-600 text-white hover:bg-red-700'
+                  : 'bg-[#86efac] text-[#013126] hover:bg-[#58eda2]'
+              }`}
+            >
+              {liveStatus === 'live' ? (
+                <PhoneOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <AudioLines className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              )}
+              <span>
+                {liveStatus === 'live'
+                  ? c.liveStop
+                  : liveStatus === 'connecting'
+                    ? c.liveConnecting
+                    : c.liveStart}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -586,7 +631,7 @@ export function SakhiAiPanel({
               }
               setAutoSpeak((v) => !v);
             }}
-            aria-label={autoSpeak ? 'Mute auto voice reply' : 'Enable auto voice reply'}
+            aria-label={autoSpeak ? c.ariaAutoSpeakOn : c.ariaAutoSpeakOff}
             aria-pressed={autoSpeak}
             className="w-8 h-8 rounded-[4px] bg-paper-white/10 hover:bg-paper-white/20 flex items-center justify-center text-paper-white cursor-pointer"
           >
@@ -597,7 +642,7 @@ export function SakhiAiPanel({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close Sakhi AI"
+              aria-label={c.ariaClosePanel}
               className="w-8 h-8 rounded-[4px] bg-paper-white/10 hover:bg-paper-white/20 flex items-center justify-center text-paper-white cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -627,7 +672,7 @@ export function SakhiAiPanel({
             )}
           </div>
           {liveUserCaption && (
-            <p className="text-xs text-moss-ink truncate">You: {liveUserCaption}</p>
+            <p className="text-xs text-moss-ink truncate">{c.youLabel}: {liveUserCaption}</p>
           )}
           {liveAiCaption && (
             <p className="text-xs font-medium text-forest-canopy line-clamp-2">{liveAiCaption}</p>
@@ -726,7 +771,7 @@ export function SakhiAiPanel({
                     <button
                       type="button"
                       onClick={() => handleToggleSpeak(msg.id, msg.spokenSummary || msg.text)}
-                      aria-label={isSpeakingThis ? 'Stop audio' : 'Read aloud'}
+                      aria-label={isSpeakingThis ? c.ariaStopAudio : c.ariaReadAloud}
                       className="p-1 rounded text-moss-ink hover:text-forest-canopy shrink-0 cursor-pointer"
                     >
                       {isSpeakingThis ? (
