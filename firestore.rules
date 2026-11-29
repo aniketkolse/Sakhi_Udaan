@@ -1,0 +1,155 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedInVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedInVerified()
+        && request.auth.token.email == 'aniketkolse07@gmail.com';
+    }
+
+    function isValidResourceLayer(layer) {
+      return layer in ['clinic_aam', 'pharmacy_generic', 'local_work', 'childcare_palna', 'skilling_hub'];
+    }
+
+    function isValidCostTier(tier) {
+      return tier in ['Free', 'Govt', 'Subsidized', 'Paid Role'];
+    }
+
+    function isValidVerifiedResource(data) {
+      return data.keys().hasAll([
+          'name', 'layer', 'subCategory', 'address', 'district', 'pincode',
+          'lat', 'lng', 'openHours', 'costTier', 'verifiedSource', 'lastUpdatedISO', 'submittedByUid'
+        ])
+        && data.keys().hasOnly([
+          'name', 'layer', 'subCategory', 'address', 'district', 'pincode',
+          'lat', 'lng', 'phone', 'whatsapp', 'openHours', 'costTier',
+          'verifiedSource', 'lastUpdatedISO', 'submittedByUid', 'monthlyPayINR', 'daytimeOnly'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.layer is string && isValidResourceLayer(data.layer)
+        && data.subCategory is string && data.subCategory.size() >= 2 && data.subCategory.size() <= 80
+        && data.address is string && data.address.size() >= 4 && data.address.size() <= 240
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 80
+        && data.pincode is string && data.pincode.matches('^[1-9][0-9]{5}$')
+        && data.lat is number && data.lat >= 6 && data.lat <= 38
+        && data.lng is number && data.lng >= 68 && data.lng <= 98
+        && data.openHours is string && data.openHours.size() >= 2 && data.openHours.size() <= 80
+        && data.costTier is string && isValidCostTier(data.costTier)
+        && data.verifiedSource is string && data.verifiedSource.size() >= 3 && data.verifiedSource.size() <= 140
+        && data.lastUpdatedISO is string && data.lastUpdatedISO.size() >= 10 && data.lastUpdatedISO.size() <= 32
+        && data.submittedByUid is string && data.submittedByUid == request.auth.uid
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 32))
+        && (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 32))
+        && (!('monthlyPayINR' in data) || (data.monthlyPayINR is number && data.monthlyPayINR >= 0 && data.monthlyPayINR <= 500000))
+        && (!('daytimeOnly' in data) || data.daytimeOnly is bool);
+    }
+
+    function isValidVerifiedOpportunity(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'organization', 'summary', 'verifiedSource', 'lastUpdatedISO', 'submittedByUid'
+        ])
+        && data.keys().hasOnly([
+          'title', 'category', 'organization', 'summary', 'verifiedSource', 'lastUpdatedISO', 'submittedByUid'
+        ])
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.organization is string && data.organization.size() >= 2 && data.organization.size() <= 140
+        && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 500
+        && data.verifiedSource is string && data.verifiedSource.size() >= 3 && data.verifiedSource.size() <= 140
+        && data.lastUpdatedISO is string && data.lastUpdatedISO.size() >= 10 && data.lastUpdatedISO.size() <= 32
+        && data.submittedByUid is string && data.submittedByUid == request.auth.uid;
+    }
+
+    function isValidImpactEvent(data) {
+      return data.keys().hasAll(['eventType', 'category', 'districtBucket', 'monthBucket', 'createdAt'])
+        && data.keys().hasOnly(['eventType', 'category', 'barrierReduced', 'districtBucket', 'monthBucket', 'createdAt'])
+        && data.eventType is string
+        && data.eventType in [
+          'referral_completed', 'service_accessed', 'teleconsult_joined',
+          'medicine_checked', 'pathway_started', 'scam_checked'
+        ]
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 48
+        && (!('barrierReduced' in data) || (
+          data.barrierReduced is string
+          && data.barrierReduced in ['verified_info', 'cost_saved', 'privacy_safe', 'work_clarity', 'none']
+        ))
+        && data.districtBucket is string && data.districtBucket.size() >= 2 && data.districtBucket.size() <= 48
+        && data.monthBucket is string && data.monthBucket.matches('^20[2-9][0-9]-(0[1-9]|1[0-2])$')
+        && data.createdAt == request.time;
+    }
+
+    // Bucket B1: Verified Public Map Resources (Public Read, Verified Partner Write)
+    match /verified_resources/{resourceId} {
+      allow get: if isValidId(resourceId);
+      allow list: if request.query.limit <= 100;
+      allow create: if isSignedInVerified() && isValidId(resourceId) && isValidVerifiedResource(incoming());
+      allow update: if isSignedInVerified() && isValidId(resourceId)
+        && isValidVerifiedResource(incoming())
+        && (isAdmin() || existing().submittedByUid == request.auth.uid)
+        && incoming().submittedByUid == existing().submittedByUid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'subCategory', 'address', 'openHours', 'phone', 'whatsapp',
+          'verifiedSource', 'lastUpdatedISO', 'monthlyPayINR', 'daytimeOnly'
+        ]);
+      allow delete: if isSignedInVerified() && isValidId(resourceId)
+        && (isAdmin() || existing().submittedByUid == request.auth.uid);
+    }
+
+    // Bucket B2: Verified Livelihood Opportunities (Public Read, Verified Partner Write)
+    match /verified_opportunities/{opportunityId} {
+      allow get: if isValidId(opportunityId);
+      allow list: if request.query.limit <= 100;
+      allow create: if isSignedInVerified() && isValidId(opportunityId) && isValidVerifiedOpportunity(incoming());
+      allow update: if isSignedInVerified() && isValidId(opportunityId)
+        && isValidVerifiedOpportunity(incoming())
+        && (isAdmin() || existing().submittedByUid == request.auth.uid)
+        && incoming().submittedByUid == existing().submittedByUid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'organization', 'summary', 'verifiedSource', 'lastUpdatedISO'
+        ]);
+      allow delete: if isSignedInVerified() && isValidId(opportunityId)
+        && (isAdmin() || existing().submittedByUid == request.auth.uid);
+    }
+
+    // Bucket B3: Public Anonymous Aggregate Counters (Public Read, Admin Write)
+    match /impact_aggregates/{aggregateId} {
+      allow get: if isValidId(aggregateId);
+      allow list: if request.query.limit <= 50;
+      allow write: if isAdmin() && isValidId(aggregateId);
+    }
+
+    // Bucket B4: Write-Only Zero-PII Telemetry Events (Strict Field Whitelist, No PII Allowed)
+    match /impact_events/{eventId} {
+      allow read: if false;
+      allow create: if isValidId(eventId) && isValidImpactEvent(incoming());
+      allow update, delete: if false;
+    }
+
+    // Connection health check document (read-only)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+  }
+}

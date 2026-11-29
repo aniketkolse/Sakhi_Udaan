@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+@theme {
+  /* Luxury Warm Editorial Palette — Restraint & Clarity */
+  --color-canvas-ivory: #f7f5f0;
+  --color-linen: #ede9e3;
+  --color-oat-paper: #e7e0d7;
+  --color-paper-white: #ffffff;
+  --color-mist-white: #f7faf8;
+  --color-ring-sand: #e5ded4;
+
+  --color-forest-canopy: #013126;
+  --color-jade-fill: #028c74;
+  --color-pine-panel: #035748;
+  --color-clinic-teal: #007a64;
+  --color-mint-signal: #58eda2;
+  --color-seafoam-label: #71d1b5;
+
+  /* Map Marker Semantic Greens */
+  --color-pin-light: #86efac;
+  --color-pin-light-border: #15803d;
+  --color-pin-dark: #013126;
+
+  /* Editorial Ink Scale */
+  --color-moss-ink: #2c3e3a;
+  --color-quote-charcoal: #1f2422;
+  --color-quiet-gray: #5f6663;
+
+  /* Functional Semantic Accents */
+  --color-emergency-red: #b91c1c;
+  --color-childcare-terracotta: #b85d43;
+
+  --font-sans: 'Inter Tight', 'Noto Sans Devanagari', 'Helvetica Now Display', ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: 'Newsreader', 'Ivar Display', Georgia, serif;
+}
+
+:root {
+  --shadow-subtle: 0 1px 2px rgba(1, 49, 38, 0.04), 0 8px 24px rgba(1, 49, 38, 0.05);
+  --shadow-dropdown: 0 10px 30px rgba(1, 49, 38, 0.1), 0 2px 6px rgba(1, 49, 38, 0.05);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-canvas-ivory);
+  color: var(--color-forest-canopy);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+/* Editorial two-voice italic serif accent */
+.editorial-accent {
+  font-family: var(--font-editorial);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.1em;
+  line-height: 1;
+}
+
+.editorial-accent-hero {
+  font-family: var(--font-editorial);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.15em;
+  line-height: 1;
+}
+
+/* Warm refined hero photograph scrim (natural charcoal-espresso-forest tint, never neon) */
+.maven-hero-fade {
+  background:
+    linear-gradient(90deg, rgba(16, 26, 23, 0.84) 0%, rgba(16, 26, 23, 0.56) 48%, rgba(16, 26, 23, 0.14) 100%),
+    linear-gradient(180deg, rgba(16, 26, 23, 0.12) 0%, rgba(16, 26, 23, 0.52) 100%);
+}
+
+@media (max-width: 640px) {
+  .maven-hero-fade {
+    background:
+      linear-gradient(180deg, rgba(16, 26, 23, 0.25) 0%, rgba(16, 26, 23, 0.72) 55%, rgba(16, 26, 23, 0.9) 100%);
+  }
+}
+
+.maven-photo-fade {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 26, 23, 0.04) 0%,
+    rgba(16, 26, 23, 0.34) 55%,
+    rgba(16, 26, 23, 0.76) 100%
+  );
+}
+
+.shadow-nav-card {
+  box-shadow: var(--shadow-subtle);
+}
+
+.shadow-dropdown {
+  box-shadow: var(--shadow-dropdown);
+}
+
+.transition-calm {
+  transition: color 0.35s ease, background-color 0.35s ease, border-color 0.35s ease, opacity 0.35s ease, transform 0.35s ease;
+}
+
+/* Lite / Low-Bandwidth Mode */
+.lite-mode img:not(.brand-logo-img),
+.lite-mode .decorative-gradient,
+.lite-mode .decorative-graphic {
+  display: none !important;
+}
+
+.lite-mode * {
+  transition: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Clean 1-Page Printable Doctor Visit & Kaam Parichay Card */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-sheet {
+    display: block !important;
+    box-shadow: none !important;
+    border: 1px solid #000000 !important;
+    padding: 16px !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}

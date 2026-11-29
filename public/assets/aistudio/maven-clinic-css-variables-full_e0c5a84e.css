@@ -1,0 +1,125 @@
+:root {
+  /* Colors */
+  --color-forest-canopy: #013126;
+  --color-mint-signal: #58eda2;
+  --color-linen: #ede9e3;
+  --color-paper-white: #ffffff;
+  --color-jade-fill: #028c74;
+  --color-pine-panel: #035748;
+  --color-oat-paper: #e7e0d7;
+  --color-clinic-teal: #00856f;
+  --color-seafoam-label: #71d1b5;
+  --color-ring-sand: #e5ded4;
+  --color-mist-white: #f5fff9;
+  --color-moss-ink: #263633;
+  --color-quote-charcoal: #222222;
+  --color-quiet-gray: #616161;
+  --color-stories-radial: #028c74;
+  --gradient-stories-radial: radial-gradient(circle at 50% 90%, rgba(78, 226, 157, 0.5), rgb(2, 140, 116) 40%, rgb(3, 87, 72));
+  --color-lagoon-fade: #1aa9bb;
+  --gradient-lagoon-fade: linear-gradient(rgb(26, 169, 187), rgb(237, 233, 227));
+  --color-lime-aurora: #ccff66;
+  --gradient-lime-aurora: linear-gradient(rgb(204, 255, 102), rgb(46, 218, 241));
+
+  /* Typography — Font Families */
+  --font-helvetica-now-display: 'Helvetica Now Display', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-ivar-display: 'Ivar Display', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* Typography — Scale */
+  --text-eyebrow: 14px;
+  --leading-eyebrow: 1.5;
+  --tracking-eyebrow: 0px;
+  --text-footer-link: 14.08px;
+  --leading-footer-link: 1.2;
+  --tracking-footer-link: -0.32px;
+  --text-body: 16px;
+  --leading-body: 1.5;
+  --tracking-body: 0px;
+  --text-button: 18px;
+  --leading-button: 1.5;
+  --tracking-button: -0.36px;
+  --text-lead: 18px;
+  --leading-lead: 1.5;
+  --tracking-lead: -0.36px;
+  --text-card-title: 24px;
+  --leading-card-title: 1.2;
+  --tracking-card-title: 0px;
+  --text-subtitle: 24px;
+  --leading-subtitle: 1.5;
+  --tracking-subtitle: -0.48px;
+  --text-quote: 24px;
+  --leading-quote: 1.3;
+  --tracking-quote: -0.48px;
+  --text-section-heading: 56px;
+  --leading-section-heading: 1;
+  --tracking-section-heading: 0px;
+  --text-heading: 62px;
+  --leading-heading: 1;
+  --tracking-heading: 0px;
+  --text-display: 76px;
+  --leading-display: 1;
+  --tracking-display: 0px;
+  --text-display-accent: 91px;
+  --leading-display-accent: 1;
+  --tracking-display-accent: 0px;
+
+  /* Typography — Weights */
+  --font-weight-light: 300;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* Spacing */
+  --spacing-unit: 4px;
+  --spacing-4: 4px;
+  --spacing-6: 6px;
+  --spacing-8: 8px;
+  --spacing-10: 10px;
+  --spacing-12: 12px;
+  --spacing-15: 15px;
+  --spacing-16: 16px;
+  --spacing-20: 20px;
+  --spacing-24: 24px;
+  --spacing-30: 30px;
+  --spacing-32: 32px;
+  --spacing-48: 48px;
+  --spacing-54: 54px;
+  --spacing-64: 64px;
+  --spacing-80: 80px;
+  --spacing-96: 96px;
+
+  /* Layout */
+  --section-gap: 96px;
+  --card-padding: 32px;
+  --element-gap: 16px;
+
+  /* Border Radius */
+  --radius-md: 4px;
+  --radius-md-2: 5px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-xl-2: 15px;
+  --radius-3xl: 24px;
+  --radius-full: 1600px;
+
+  /* Named Radii */
+  --radius-buttons: 4px;
+  --radius-badges: 4px;
+  --radius-cards: 8px;
+  --radius-panels: 12px;
+  --radius-sections: 24px;
+  --radius-inputs: 0px;
+  --radius-dots: 9999px;
+
+  /* Shadows */
+  --shadow-sm: rgba(38, 54, 51, 0.12) 0px 0px 4px 4px;
+  --shadow-sm-2: rgba(0, 0, 0, 0.2) 0px 0px 4px 0px;
+
+  /* Surfaces */
+  --surface-forest-canopy: #013126;
+  --surface-linen: #ede9e3;
+  --surface-oat-paper: #e7e0d7;
+  --surface-pine-panel: #035748;
+  --surface-mist-white: #f5fff9;
+}

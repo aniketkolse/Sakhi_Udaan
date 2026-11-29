@@ -1,0 +1,16 @@
+{
+  "name": "Sakhi Udaan — Continuity of Care & Rural Opportunity",
+  "short_name": "Sakhi Udaan",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#013126",
+  "theme_color": "#013126",
+  "description": "Free, login-free, voice-first care navigation, Jan Aushadhi savings, and childcare-aware local livelihoods for women in India.",
+  "icons": [
+    {
+      "src": "/assets/aistudio/WhatsApp_Image_2026-11-29_at_11.12.25_AM_004c3180.jpeg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

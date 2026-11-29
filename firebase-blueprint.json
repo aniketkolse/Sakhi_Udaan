@@ -1,0 +1,134 @@
+{
+  "entities": {
+    "VerifiedResource": {
+      "title": "VerifiedResource",
+      "description": "Public, source-stamped clinic, Ayushman Arogya Mandir, Jan Aushadhi pharmacy, Palna creche, or skilling hub listing.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "layer": {
+          "type": "string",
+          "enum": ["clinic_aam", "pharmacy_generic", "local_work", "childcare_palna", "skilling_hub"]
+        },
+        "subCategory": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "address": { "type": "string", "minLength": 4, "maxLength": 240 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "pincode": { "type": "string", "pattern": "^[1-9][0-9]{5}$", "minLength": 6, "maxLength": 6 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "phone": { "type": "string", "maxLength": 32 },
+        "whatsapp": { "type": "string", "maxLength": 32 },
+        "openHours": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "costTier": { "type": "string", "enum": ["Free", "Govt", "Subsidized", "Paid Role"] },
+        "verifiedSource": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "lastUpdatedISO": { "type": "string", "minLength": 10, "maxLength": 32 },
+        "submittedByUid": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "monthlyPayINR": { "type": "number" },
+        "daytimeOnly": { "type": "boolean" }
+      },
+      "required": [
+        "name",
+        "layer",
+        "subCategory",
+        "address",
+        "district",
+        "pincode",
+        "lat",
+        "lng",
+        "openHours",
+        "costTier",
+        "verifiedSource",
+        "lastUpdatedISO",
+        "submittedByUid"
+      ]
+    },
+    "VerifiedOpportunity": {
+      "title": "VerifiedOpportunity",
+      "description": "Public, source-stamped livelihood scheme, SHG/Bachat Gat program, or verified local job listing.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "organization": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "summary": { "type": "string", "minLength": 10, "maxLength": 500 },
+        "verifiedSource": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "lastUpdatedISO": { "type": "string", "minLength": 10, "maxLength": 32 },
+        "submittedByUid": { "type": "string", "minLength": 6, "maxLength": 128 }
+      },
+      "required": [
+        "title",
+        "category",
+        "organization",
+        "summary",
+        "verifiedSource",
+        "lastUpdatedISO",
+        "submittedByUid"
+      ]
+    },
+    "ImpactAggregate": {
+      "title": "ImpactAggregate",
+      "description": "Strictly anonymous, zero-PII aggregate outcome counters.",
+      "type": "object",
+      "properties": {
+        "completedReferrals": { "type": "number" },
+        "servicesAccessed": { "type": "number" },
+        "pathwaysStarted": { "type": "number" },
+        "scamsBlocked": { "type": "number" },
+        "barriersReduced": { "type": "number" },
+        "updatedAtISO": { "type": "string", "maxLength": 32 }
+      },
+      "required": [
+        "completedReferrals",
+        "servicesAccessed",
+        "pathwaysStarted",
+        "scamsBlocked",
+        "barriersReduced"
+      ]
+    },
+    "ImpactEvent": {
+      "title": "ImpactEvent",
+      "description": "Write-only strictly anonymous Zero-PII outcome event. Contains no names, phones, health details, or user identifiers.",
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "referral_completed",
+            "service_accessed",
+            "teleconsult_joined",
+            "medicine_checked",
+            "pathway_started",
+            "scam_checked"
+          ]
+        },
+        "category": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "barrierReduced": {
+          "type": "string",
+          "enum": ["verified_info", "cost_saved", "privacy_safe", "work_clarity", "none"]
+        },
+        "districtBucket": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "monthBucket": { "type": "string", "pattern": "^20[2-9][0-9]-(0[1-9]|1[0-2])$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventType", "category", "districtBucket", "monthBucket", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/verified_resources/{resourceId}": {
+      "schema": { "$ref": "#/entities/VerifiedResource" },
+      "description": "Public verified clinics, pharmacies, work pins, Palna creches, and skilling hubs."
+    },
+    "/verified_opportunities/{opportunityId}": {
+      "schema": { "$ref": "#/entities/VerifiedOpportunity" },
+      "description": "Public verified rural livelihood programs and local jobs."
+    },
+    "/impact_aggregates/{aggregateId}": {
+      "schema": { "$ref": "#/entities/ImpactAggregate" },
+      "description": "Public anonymous outcome totals for the Partner Impact Portal."
+    },
+    "/impact_events/{eventId}": {
+      "schema": { "$ref": "#/entities/ImpactEvent" },
+      "description": "Write-only strictly Zero-PII telemetry events."
+    }
+  }
+}

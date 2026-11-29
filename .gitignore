@@ -1,0 +1,35 @@
+# Environment & Secret Files (STRICT)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.*.local
+serviceAccountKey.json
+*firebase-adminsdk*.json
+*.pem
+*.key
+
+# Dependencies & Build Outputs
+node_modules/
+dist/
+build/
+.vite/
+.cache/
+.gmp_cache/
+.playwright-cli/
+
+# Firebase & Cloud Run Artifacts
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Logs & OS Files
+logs/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

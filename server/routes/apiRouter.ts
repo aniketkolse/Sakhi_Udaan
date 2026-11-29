@@ -1,0 +1,585 @@
+import { Router } from 'express';
+import {
+  CareerBridgeRequestSchema,
+  CareerBridgeResponseSchema,
+  DoctorPrepRequestSchema,
+  DoctorPrepResponseSchema,
+  ImpactEventRequestSchema,
+  MedicineCheckRequestSchema,
+  PincodeDeliveryRequestSchema,
+  ScamShieldRequestSchema,
+  ScamShieldResponseSchema,
+} from '../../shared/schemas';
+import type {
+  CareerBridgeResponse,
+  DoctorPrepResponse,
+  ImpactAggregates,
+  MedicineCheckResponse,
+  ScamShieldResponse,
+  ZeroPiiImpactEvent,
+} from '../../shared/types';
+import { VERIFIED_MEDICINES } from '../../src/data/verifiedMedicines';
+import {
+  buildCareerBridgeFallback,
+  buildDoctorPrepFallback,
+  buildScamShieldFallback,
+} from '../data/fallbackResponses';
+import {
+  CAREER_BRIDGE_GEMINI_SCHEMA,
+  DOCTOR_PREP_GEMINI_SCHEMA,
+  MEDICINE_LOCALIZE_GEMINI_SCHEMA,
+  SCAM_SHIELD_GEMINI_SCHEMA,
+  generateStructuredJson,
+} from '../services/geminiClient';
+import { evaluateHealthQuerySafety, evaluateScamHeuristics } from '../services/safetyGuardrail';
+import { evaluatePincodeDelivery } from './pincodeLogic';
+
+const router = Router();
+
+// Strictly Zero-PII in-memory mirror of aggregate outcomes (synced with Firestore on client)
+const impactAggregates: ImpactAggregates = {
+  completedReferrals: 142,
+  servicesAccessed: 389,
+  pathwaysStarted: 118,
+  scamsBlocked: 94,
+  barriersReduced: 267,
+  updatedAtISO: new Date().toISOString(),
+};
+
+const recentZeroPiiEvents: ZeroPiiImpactEvent[] = [
+  {
+    eventType: 'referral_completed',
+    category: 'clinic_aam',
+    barrierReduced: 'verified_info',
+    districtBucket: 'Pune_Rural',
+    monthBucket: '2026-11',
+    timestampISO: '2026-11-26T09:40:00.000Z',
+  },
+  {
+    eventType: 'medicine_checked',
+    category: 'jan_aushadhi_generic',
+    barrierReduced: 'cost_saved',
+    districtBucket: 'Pune_Rural',
+    monthBucket: '2026-11',
+    timestampISO: '2026-11-26T10:15:00.000Z',
+  },
+  {
+    eventType: 'pathway_started',
+    category: 'bachat_gat_shg',
+    barrierReduced: 'work_clarity',
+    districtBucket: 'Satara_Rural',
+    monthBucket: '2026-11',
+    timestampISO: '2026-11-26T11:05:00.000Z',
+  },
+];
+
+router.get('/health', (_req, res) => {
+  res.json({ ok: true, service: 'sakhi-udaan' });
+});
+
+// Public-safe runtime config (NEVER exposes GEMINI_API_KEY)
+router.get('/public-config', (_req, res) => {
+  const key = process.env.VITE_GOOGLE_MAPS_API_KEY || process.env.GOOGLE_MAPS_API_KEY || '';
+  res.json({
+    mapsApiKey: key,
+    googleMapsApiKey: key,
+  });
+});
+
+// 1. POST /api/doctor-prep — Non-Diagnostic Shield & Visit Prepper
+router.post('/doctor-prep', async (req, res) => {
+  const parsed = DoctorPrepRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please enter a short health question or visit note (2–1200 chars).' });
+    return;
+  }
+
+  const { query, language, lifeStage } = parsed.data;
+  const safety = evaluateHealthQuerySafety(query);
+
+  // Stage-1 Emergency Override ALWAYS returns immediately without waiting on LLM
+  if (safety.urgentRedFlag) {
+    const emergencyPayload = buildDoctorPrepFallback(
+      query,
+      language,
+      true,
+      true,
+      safety.guardrailReason
+    );
+    res.json(emergencyPayload);
+    return;
+  }
+
+  const languageName =
+    language === 'mr'
+      ? 'simple everyday Marathi (Devanagari script)'
+      : language === 'hi'
+        ? 'simple everyday Hindi (Devanagari script)'
+        : 'clear everyday Indian English';
+
+  const systemInstruction = `You are Sakhi Udaan's Non-Diagnostic Health Education & Doctor-Visit Preparation Assistant for rural and transitioning women in India.
+STRICT SAFETY RULES (NEVER VIOLATE):
+1. NEVER diagnose any medical condition, NEVER prescribe or suggest medicines/dosages, NEVER output a disease probability or risk score, and NEVER parse/interpret a medical prescription.
+2. Always respond strictly in ${languageName}.
+3. If the user asks for a diagnosis, risk score, medicine name, or prescription scan, set "guardrail_triggered": true, calmly explain that only a licensed doctor can diagnose or prescribe, and convert their concern into 4-6 safe questions to ask a doctor.
+4. Set "urgent_red_flag": true ONLY if emergency warning signs appear (severe bleeding, chest pain, breathlessness, fainting, convulsions, high postpartum/pregnancy fever, self-harm, or immediate violence).
+5. Keep language warm, respectful, concise, and easy to read aloud.`;
+
+  const aiResult = await generateStructuredJson<DoctorPrepResponse>({
+    tier: 'fast',
+    systemInstruction,
+    userPrompt: `User life stage: ${lifeStage || 'general'}. Stage-1 guardrail flag: ${safety.guardrailTriggered}. User input: "${query}"`,
+    responseSchema: DOCTOR_PREP_GEMINI_SCHEMA,
+  });
+
+  if (aiResult) {
+    const validated = DoctorPrepResponseSchema.safeParse(aiResult);
+    if (validated.success) {
+      // Stage-1 guardrail can never be downgraded by LLM output
+      const finalResponse: DoctorPrepResponse = {
+        ...validated.data,
+        guardrail_triggered: safety.guardrailTriggered || validated.data.guardrail_triggered,
+        guardrail_reason:
+          validated.data.guardrail_reason ||
+          (safety.guardrailTriggered ? safety.guardrailReason : ''),
+        urgent_red_flag: safety.urgentRedFlag || validated.data.urgent_red_flag,
+        source_mode: 'gemini',
+      };
+      res.json(finalResponse);
+      return;
+    }
+  }
+
+  const fallback = buildDoctorPrepFallback(
+    query,
+    language,
+    false,
+    safety.guardrailTriggered,
+    safety.guardrailReason
+  );
+  res.json(fallback);
+});
+
+// 2. POST /api/medicine-check — PMBJP Jan Aushadhi & CDSCO Generic Verification
+router.post('/medicine-check', async (req, res) => {
+  const parsed = MedicineCheckRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please enter a doctor-prescribed medicine name.' });
+    return;
+  }
+
+  const { medicineName, language } = parsed.data;
+  const q = medicineName.toLowerCase();
+
+  const match = VERIFIED_MEDICINES.find(
+    (entry) =>
+      entry.genericSalt.toLowerCase().includes(q) ||
+      entry.category.toLowerCase().includes(q) ||
+      entry.brandExamples.some((b) => b.toLowerCase().includes(q) || q.includes(b.toLowerCase()))
+  );
+
+  const defaultDisclaimer =
+    language === 'mr'
+      ? 'फक्त डॉक्टरांनी लिहून दिलेल्या औषधांसाठी माहिती. डॉक्टर किंवा परवानाधारक फार्मासिस्टला विचारल्याशिवाय डोस बदलू नका.'
+      : language === 'hi'
+        ? 'केवल डॉक्टर द्वारा लिखी गई दवाओं की जानकारी के लिए। डॉक्टर या फार्मासिस्ट से पूछे बिना खुराक न बदलें।'
+        : 'For medicines already prescribed by a qualified doctor. Never start, stop, or change dosage without asking your doctor or licensed pharmacist.';
+
+  if (!match) {
+    const unmatchedChecklist =
+      language === 'mr'
+        ? [
+            'फार्मासिस्टला प्रिस्क्रिप्शनवरील अचूक जेनेरिक घटक (Generic Salt) व mg/mcg ताकद तपासण्यास सांगा.',
+            'औषधाची बनवण्याची व मुदतीची तारीख (Expiry Date) आणि सील केलेले पाकीट तपासा.',
+            'तुमच्या गावच्या PHC किंवा आयुष्मान आरोग्य मंदिरात ही गोळी मोफत मिळते का ते विचारा.',
+          ]
+        : language === 'hi'
+          ? [
+              'दवा दुकानदार से पर्चे पर लिखा सही जेनेरिक सॉल्ट नाम व mg/mcg ताकत मिलाने को कहें।',
+              'पत्ते पर बनने की और खत्म होने की तारीख (Expiry Date) व सील जरूर जांचें।',
+              'पता करें कि आपके सरकारी PHC या आयुष्मान आरोग्य मंदिर में यह दवा मुफ़्त मिलती है या नहीं।',
+            ]
+          : [
+              'Ask the pharmacist to match the exact Generic Salt & mg/mcg strength printed on your prescription.',
+              'Confirm manufacturing & expiry dates and sealed strip packaging.',
+              'Check whether your Taluka PHC or Ayushman Arogya Mandir dispenses this generic free.',
+            ];
+
+    const unmatched: MedicineCheckResponse = {
+      matched: false,
+      savingsPercent: 0,
+      disclaimer: defaultDisclaimer,
+      localizedStorageNote:
+        language === 'mr'
+          ? 'हे औषध आमच्या स्थानिक PMBJP यादीत आढळले नाही. कृपया चिठ्ठीवरील मूळ घटक (Generic Salt) नाव जन औषधी केंद्रातील फार्मासिस्टला दाखवा.'
+          : language === 'hi'
+            ? 'यह दवा हमारी स्थानीय PMBJP सूची में नहीं मिली। कृपया पर्चे पर लिखा जेनेरिक सॉल्ट नाम नजदीकी जन औषधि दुकानदार को दिखाएं।'
+            : 'This medicine is not in our curated offline PMBJP list yet. Show your doctor’s prescription to a licensed Jan Aushadhi pharmacist to check if an exact generic salt equivalent is approved.',
+      pharmacistChecklist: unmatchedChecklist,
+      verifiedSource: 'PMBJP Jan Aushadhi Sugam / CDSCO Advisory',
+      lastUpdatedISO: '2026-11-25',
+      source_mode: 'fallback',
+    };
+    res.json(unmatched);
+    return;
+  }
+
+  const savingsPercent = Math.round(
+    ((match.estimatedBrandINR - match.estimatedJanAushadhiINR) / match.estimatedBrandINR) * 100
+  );
+
+  const OFFLINE_MED_LOCALE: Record<
+    string,
+    {
+      mr: { storageNote: string; checks: string[] };
+      hi: { storageNote: string; checks: string[] };
+    }
+  > = {
+    'med-iron-folic': {
+      mr: {
+        storageNote: 'गोळ्या लहान मुलांपासून दूर थंड आणि कोरड्या जागी ठेवा.',
+        checks: [
+          'चिठ्ठीवर लिहिलेली नेमकी ताकद (100mg आयर्न + फॉलिक अ‍ॅसिड) तपासा.',
+          'जेवणानंतर घ्यायची का आणि चहा/कॉफीच्या 1 तास आधी-नंतर टाळावे का ते विचारा.',
+          'जवळच्या सरकारी PHC किंवा आयुष्मान आरोग्य मंदिरात मोफत आयर्न गोळ्या आहेत का ते पहा.',
+        ],
+      },
+      hi: {
+        storageNote: 'गोलियां बच्चों से दूर ठंडी और सूखी जगह पर रखें।',
+        checks: [
+          'पर्चे पर लिखी सही ताकत (100mg आयरन + फॉलिक एसिड) फार्मासिस्ट से मिलाएं।',
+          'पूछें कि खाना खाने के बाद लेनी है और चाय/कॉफी के 1 घंटे आगे-पीछे न लें।',
+          'नजदीकी सरकारी PHC या आयुष्मान आरोग्य मंदिर में मुफ़्त आयरन की गोली मिलती है या नहीं पूछें।',
+        ],
+      },
+    },
+    'med-calcium-d3': {
+      mr: {
+        storageNote: 'थेट उन्हापासून दूर 25°C पेक्षा कमी तापमानात ठेवा आणि एक्सपायरी तारीख तपासा.',
+        checks: [
+          'बदलून घेण्याआधी चिठ्ठीवरील व्हिटॅमिन D3 ची मात्रा तपासा.',
+          'कॅल्शियम आणि आयर्नची गोळी किमान 2 तासांच्या अंतराने घ्यावी का ते डॉक्टरांना विचारा.',
+          'पत्ते सील बंद आहेत ना आणि PMBJP हिरवी पट्टी व बॅच नंबर तपासा.',
+        ],
+      },
+      hi: {
+        storageNote: 'सीधी धूप से दूर ठंडी जगह पर रखें और पत्ते पर तारीख जांच लें।',
+        checks: [
+          'कोई भी दूसरी कंपनी की दवा लेने से पहले पर्चे पर विटामिन D3 की मात्रा मिलाएं।',
+          'डॉक्टर या फार्मासिस्ट से पूछें कि कैल्शियम और आयरन की गोली के बीच 2 घंटे का अंतर रखें।',
+          'सील सही हो और PMBJP जन औषधि की मुहर व तारीख साफ दिखे, यह जांच लें।',
+        ],
+      },
+    },
+    'med-paracetamol': {
+      mr: {
+        storageNote: 'मुलांच्या हाताला लागणार नाही अशा कोरड्या कपाटात ठेवा; डॉक्टरांशिवाय डोस दुप्पट करू नका.',
+        checks: [
+          'डॉक्टरांनी 500mg लिहिले आहे की 650mg हे फार्मासिस्टकडून तपासून घ्या.',
+          'सर्दी-खोकल्याच्या इतर गोळ्यांमध्येही पॅरासिटामॉल नाही ना हे विचारा, म्हणजे डोस दुप्पट होणार नाही.',
+          'गरोदरपणात किंवा बाळाला दूध पाजताना किती तासांनी घ्यावी ते विचारा.',
+        ],
+      },
+      hi: {
+        storageNote: 'बच्चों से दूर सूखी अलमारी में रखें; डॉक्टर से पूछे बिना खुराक दोगुनी न करें।',
+        checks: [
+          'जांच लें कि डॉक्टर ने 500mg लिखी है या 650mg।',
+          'सर्दी-जुकाम की दूसरी दवाओं में भी पैरासिटामोल तो नहीं है, यह पूछ लें।',
+          'गर्भावस्था या बच्चे को दूध पिलाने के समय कितने घंटे का अंतर रखें, यह पूछें।',
+        ],
+      },
+    },
+    'med-ors': {
+      mr: {
+        storageNote: 'संपूर्ण पाकीट 1 लिटर उकळून थंड केलेल्या स्वच्छ पाण्यात मिसळा आणि 24 तासांत वापरा.',
+        checks: [
+          'पाकिटावर WHO फॉर्म्युला ORS स्पष्ट लिहिलेले आहे का ते तपासा (गोड सरबत नाही).',
+          'घरच्या वापरासाठी आशा ताई किंवा PHC कडून मोफत ORS पाकिटे मिळतात का विचारा.',
+          'पाण्यात मिसळण्याआधी एक्सपायरी तारीख तपासून घ्या.',
+        ],
+      },
+      hi: {
+        storageNote: 'पूरा पैकेट 1 लीटर उबालकर ठंडे किए साफ पानी में घोलें और 24 घंटे के अंदर पिएं।',
+        checks: [
+          'देखें कि पैकेट पर WHO फॉर्मूला ORS साफ लिखा हो (कोई मीठा एनर्जी ड्रिंक न हो)।',
+          'घर में रखने के लिए आशा दीदी या PHC से मुफ़्त ORS पैकेट मिल सकते हैं, पूछ लें।',
+          'पानी में घोलने से पहले बनने व खत्म होने की तारीख जांच लें।',
+        ],
+      },
+    },
+    'med-thyroid': {
+      mr: {
+        storageNote: 'बाटलीचे झाकण घट्ट बंद करून ओलावा आणि उजेडापासून दूर ठेवा.',
+        checks: [
+          'महत्त्वाचे: नेमकी ताकद (25mcg, 50mcg किंवा 75mcg) तपासा — ताकद अजिबात बदलू नका.',
+          'थायरॉईडच्या गोळीची कंपनी बदलण्याआधी डॉक्टरांना विचारा, कारण TSH तपासणी लागू शकते.',
+          'बाटलीचे सील आणि एक्सपायरी तारीख नक्की तपासा.',
+        ],
+      },
+      hi: {
+        storageNote: 'डिब्बी का ढक्कन कसकर बंद रखें और नमी व धूप से बचाएं।',
+        checks: [
+          'जरूरी: सही मात्रा (25mcg, 50mcg या 75mcg) जरूर मिलाएं — ताकत बिल्कुल न बदलें।',
+          'थायरॉइड दवा की कंपनी बदलने से पहले डॉक्टर से जरूर पूछें।',
+          'डिब्बी की सील और एक्सपायरी तारीख ध्यान से देख लें।',
+        ],
+      },
+    },
+    'med-metformin': {
+      mr: {
+        storageNote: 'मूळ पट्टीतच थंड आणि कोरड्या जागी ठेवा.',
+        checks: [
+          'चिठ्ठीवर SR (हळू काम करणारी) लिहिले आहे की साधी गोळी हे तपासून घ्या.',
+          'सरकारी PHC किंवा NCD क्लिनिकमधून महिन्याची मोफत गोळी मिळते का विचारा.',
+          'जेवणासोबत कधी घ्यायची ते डॉक्टर किंवा फार्मासिस्टला विचारा.',
+        ],
+      },
+      hi: {
+        storageNote: 'असली पत्ते में ही ठंडी और सूखी जगह पर रखें।',
+        checks: [
+          'देखें कि पर्चे पर SR लिखा है या सादा मेटफॉर्मिन।',
+          'सरकारी PHC में महीने भर की मुफ़्त दवा मिलती है या नहीं, पता करें।',
+          'खाने के साथ या बाद में लेने का सही समय पूछ लें।',
+        ],
+      },
+    },
+    'med-folic-acid': {
+      mr: {
+        storageNote: 'उष्णता आणि ओलाव्यापासून दूर ठेवा.',
+        checks: [
+          'डॉक्टरांनी सांगितलेली नेमकी मात्रा (400mcg की 5mg) तपासा.',
+          'अंगणवाडी किंवा आशा ताईंकडून मोफत सरकारी पट्टी मिळते का विचारा.',
+          'पट्टी व्यवस्थित सील केलेली आणि मुदतीत आहे ना ते पहा.',
+        ],
+      },
+      hi: {
+        storageNote: 'गर्मी और नमी से दूर रखें।',
+        checks: [
+          'डॉक्टर द्वारा लिखी सही मात्रा (400mcg या 5mg) मिला लें।',
+          'आंगनवाड़ी या आशा दीदी के पास सरकारी मुफ़्त पत्ता मिलता है या नहीं पूछें।',
+          'पत्ते की सील और तारीख जांच लें।',
+        ],
+      },
+    },
+  };
+
+  const localizedDefaults =
+    language !== 'en' ? OFFLINE_MED_LOCALE[match.id]?.[language] : undefined;
+
+  let localizedStorageNote = localizedDefaults?.storageNote || match.storageNote;
+  let pharmacistChecklist = localizedDefaults?.checks || match.pharmacistChecks;
+  let disclaimer = defaultDisclaimer;
+  let sourceMode: 'gemini' | 'fallback' = 'fallback';
+
+  if (language !== 'en') {
+    const langLabel = language === 'mr' ? 'simple everyday Marathi' : 'simple everyday Hindi';
+    const localized = await generateStructuredJson<{
+      disclaimer: string;
+      localizedStorageNote: string;
+      pharmacistChecklist: string[];
+    }>({
+      tier: 'fast',
+      systemInstruction: `Translate the pharmacist safety verification checklist and storage note into ${langLabel} using warm, easy village-friendly words. NEVER recommend dosage or diagnose. Return strict JSON.`,
+      userPrompt: JSON.stringify({
+        disclaimer: defaultDisclaimer,
+        storageNote: match.storageNote,
+        pharmacistChecks: match.pharmacistChecks,
+      }),
+      responseSchema: MEDICINE_LOCALIZE_GEMINI_SCHEMA,
+      timeoutMs: 8000,
+    });
+
+    if (localized && Array.isArray(localized.pharmacistChecklist) && localized.pharmacistChecklist.length > 0) {
+      disclaimer = localized.disclaimer || defaultDisclaimer;
+      localizedStorageNote = localized.localizedStorageNote || localizedStorageNote;
+      pharmacistChecklist = localized.pharmacistChecklist;
+      sourceMode = 'gemini';
+    }
+  }
+
+  const payload: MedicineCheckResponse = {
+    matched: true,
+    entry: match,
+    savingsPercent,
+    disclaimer,
+    localizedStorageNote,
+    pharmacistChecklist,
+    verifiedSource: match.verifiedSource,
+    lastUpdatedISO: match.lastUpdatedISO,
+    source_mode: sourceMode,
+  };
+  res.json(payload);
+});
+
+// 3. POST /api/career-bridge — Kaam Parichay & 30-Day Micro-Skill Roadmap (gemini-4-hydrogen)
+router.post('/career-bridge', async (req, res) => {
+  const parsed = CareerBridgeRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please describe your experience or work goal (at least 5 characters).' });
+    return;
+  }
+
+  const { spokenSummary, skills, dailyFreeHours, deviceAccess, lifeStage, language } = parsed.data;
+  const languageName =
+    language === 'mr'
+      ? 'simple everyday Marathi (Devanagari)'
+      : language === 'hi'
+        ? 'simple everyday Hindi (Devanagari)'
+        : 'clear everyday Indian English';
+
+  const systemInstruction = `You are Sakhi Udaan's Rural Livelihood & Return-to-Work Navigator for Indian women.
+RULES:
+1. Respect rural realities: value informal and caregiving experience (tailoring, dairy, cooking, tutoring, farm/shop bookkeeping, household budgeting) with full dignity.
+2. Calibrate the 30-day plan strictly to the user's daily free hours (${dailyFreeHours} hrs/day) and device access (${deviceAccess}).
+3. Produce BOTH a simple local "Kaam Parichay" (Work & Skill Card) AND optional formal resume bullet points.
+4. Respond strictly in ${languageName}.
+5. Never invent fake job URLs; tag relevant verified categories (MSRLM Umed Bachat Gat, Bank/Krishi Sakhi, RSETI, NAVYA 2.0, PM-NAPS, Ahilya Women Startup, Local Daytime Work).`;
+
+  const aiResult = await generateStructuredJson<CareerBridgeResponse>({
+    tier: 'reasoning',
+    systemInstruction,
+    userPrompt: `Life stage: ${lifeStage}. Daily free hours: ${dailyFreeHours}. Device: ${deviceAccess}. Skills listed: ${skills.join(', ') || 'none selected'}. Spoken summary: "${spokenSummary}"`,
+    responseSchema: CAREER_BRIDGE_GEMINI_SCHEMA,
+    timeoutMs: 15000,
+  });
+
+  if (aiResult) {
+    const validated = CareerBridgeResponseSchema.safeParse(aiResult);
+    if (validated.success) {
+      res.json({ ...validated.data, source_mode: 'gemini' });
+      return;
+    }
+  }
+
+  const fallback = buildCareerBridgeFallback(
+    spokenSummary,
+    skills,
+    dailyFreeHours,
+    deviceAccess,
+    language
+  );
+  res.json(fallback);
+});
+
+// 4. POST /api/scam-shield — WhatsApp Job & Scheme Fraud Detector
+router.post('/scam-shield', async (req, res) => {
+  const parsed = ScamShieldRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please paste or speak a job/scheme message to inspect.' });
+    return;
+  }
+
+  const { messageText, language } = parsed.data;
+  const heuristic = evaluateScamHeuristics(messageText, language);
+
+  const languageName =
+    language === 'mr'
+      ? 'simple Marathi (Devanagari)'
+      : language === 'hi'
+        ? 'simple Hindi (Devanagari)'
+        : 'clear Indian English';
+
+  const systemInstruction = `You are Sakhi Udaan's Rural Fraud & Job Scam Shield.
+Analyze pasted or spoken WhatsApp messages, SMS offers, or job ads targeting women in India.
+Flag classic scam patterns: upfront registration/kit fees (e.g., pencil packing, data entry), requests for Aadhaar OTP / UPI PIN, fake "Free Silai Machine / Free Scooty Yojana" non-gov links, Telegram/WhatsApp-only recruitment, or guaranteed daily payouts.
+Return verdict GREEN (official/legitimate), AMBER (unverified — verify before acting), or RED (likely scam — do not pay or share OTP) strictly in ${languageName}, plus a short spoken warning script for audio playback.`;
+
+  const aiResult = await generateStructuredJson<ScamShieldResponse>({
+    tier: 'fast',
+    systemInstruction,
+    userPrompt: `Heuristic hint: ${heuristic.verdict}. Message to verify: "${messageText}"`,
+    responseSchema: SCAM_SHIELD_GEMINI_SCHEMA,
+    timeoutMs: 10000,
+  });
+
+  if (aiResult) {
+    const validated = ScamShieldResponseSchema.safeParse(aiResult);
+    if (validated.success) {
+      // Never downgrade a deterministic RED scam heuristic to GREEN
+      const enforcedVerdict =
+        heuristic.verdict === 'RED' ? 'RED' : validated.data.verdict;
+      res.json({
+        ...validated.data,
+        verdict: enforcedVerdict,
+        risk_signals:
+          validated.data.risk_signals.length > 0
+            ? validated.data.risk_signals
+            : heuristic.riskSignals,
+        source_mode: 'gemini',
+      });
+      return;
+    }
+  }
+
+  res.json(buildScamShieldFallback(messageText, language));
+});
+
+// 5. POST /api/pincode-delivery — Honest 6-Digit Village Delivery Check
+router.post('/pincode-delivery', (req, res) => {
+  const parsed = PincodeDeliveryRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please provide a pincode.' });
+    return;
+  }
+  const result = evaluatePincodeDelivery(
+    parsed.data.pincode,
+    parsed.data.medicineName,
+    parsed.data.language
+  );
+  res.json(result);
+});
+
+// 6. GET & POST /api/impact — Strictly Zero-PII Outcome Aggregates
+router.get('/impact', (_req, res) => {
+  res.json({
+    aggregates: impactAggregates,
+    recentEvents: recentZeroPiiEvents.slice(0, 12),
+  });
+});
+
+router.post('/impact', (req, res) => {
+  const parsed = ImpactEventRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: 'Zero-PII policy rejected payload: only whitelisted anonymous event fields are accepted.',
+    });
+    return;
+  }
+
+  const event: ZeroPiiImpactEvent = {
+    ...parsed.data,
+    timestampISO: new Date().toISOString(),
+  };
+
+  if (event.eventType === 'referral_completed') {
+    impactAggregates.completedReferrals += 1;
+  } else if (
+    event.eventType === 'service_accessed' ||
+    event.eventType === 'teleconsult_joined' ||
+    event.eventType === 'medicine_checked'
+  ) {
+    impactAggregates.servicesAccessed += 1;
+  } else if (event.eventType === 'pathway_started') {
+    impactAggregates.pathwaysStarted += 1;
+  } else if (event.eventType === 'scam_checked') {
+    impactAggregates.scamsBlocked += 1;
+  }
+
+  if (event.barrierReduced && event.barrierReduced !== 'none') {
+    impactAggregates.barriersReduced += 1;
+  }
+  impactAggregates.updatedAtISO = event.timestampISO;
+
+  recentZeroPiiEvents.unshift(event);
+  if (recentZeroPiiEvents.length > 20) {
+    recentZeroPiiEvents.pop();
+  }
+
+  res.status(201).json({
+    accepted: true,
+    event,
+    aggregates: impactAggregates,
+  });
+});
+
+export default router;

@@ -1,0 +1,670 @@
+{
+  "color": {
+    "forest-canopy": {
+      "$value": "#013126",
+      "$type": "color",
+      "$description": "Forest Canopy — Hero frame, dark section fields, footer panel and all text on Linen — the deep green is the identity, used where other health brands use white"
+    },
+    "mint-signal": {
+      "$value": "#58eda2",
+      "$type": "color",
+      "$description": "Mint Signal — Primary filled buttons, outline-button borders, NEW badge text, eyebrow markers and the active audience-link rule — the only bright colour on dark sections"
+    },
+    "linen": {
+      "$value": "#ede9e3",
+      "$type": "color",
+      "$description": "Linen — Body canvas, announcement bar, the inset features panel and the outcomes section — a warm paper tone, never pure white"
+    },
+    "paper-white": {
+      "$value": "#ffffff",
+      "$type": "color",
+      "$description": "Paper White — Display headings and body text on Forest Canopy, photo-card titles and footer links"
+    },
+    "jade-fill": {
+      "$value": "#028c74",
+      "$type": "color",
+      "$description": "Jade Fill — Filled buttons on light sections such as the closing For businesses and For employees pair"
+    },
+    "pine-panel": {
+      "$value": "#035748",
+      "$type": "color",
+      "$description": "Pine Panel — NEW service badges and the footer newsletter box — one step lighter than Forest Canopy"
+    },
+    "oat-paper": {
+      "$value": "#e7e0d7",
+      "$type": "color",
+      "$description": "Oat Paper — Closing call-to-action field and the band the footer panel rises from"
+    },
+    "clinic-teal": {
+      "$value": "#00856f",
+      "$type": "color",
+      "$description": "Clinic Teal — Bold inline emphasis and clickable text on Linen, plus the green life-stage marker dot"
+    },
+    "seafoam-label": {
+      "$value": "#71d1b5",
+      "$type": "color",
+      "$description": "Seafoam Label — Footer column headings on Forest Canopy, a softened mint that sits below white links"
+    },
+    "ring-sand": {
+      "$value": "#e5ded4",
+      "$type": "color",
+      "$description": "Ring Sand — Unfilled tracks of the outcome stat rings on Linen"
+    },
+    "mist-white": {
+      "$value": "#f5fff9",
+      "$type": "color",
+      "$description": "Mist White — Member-story testimonial card on the jade stories field"
+    },
+    "moss-ink": {
+      "$value": "#263633",
+      "$type": "color",
+      "$description": "Moss Ink — Navigation links in the floating white nav card — a green-tinted near-black that keeps the menu soft"
+    },
+    "quote-charcoal": {
+      "$value": "#222222",
+      "$type": "color",
+      "$description": "Quote Charcoal — Testimonial quote text inside the Mist White story card"
+    },
+    "quiet-gray": {
+      "$value": "#616161",
+      "$type": "color",
+      "$description": "Quiet Gray — Member byline and company line under testimonial quotes"
+    },
+    "stories-radial": {
+      "$value": "#028c74",
+      "$type": "color",
+      "$description": "Stories Radial — Member-stories section field and the provider-specialties tile — mint light rising from the bottom of a jade well"
+    },
+    "lagoon-fade": {
+      "$value": "#1aa9bb",
+      "$type": "color",
+      "$description": "Lagoon Fade — Bento feature tiles that dissolve from cyan into the Linen canvas below them"
+    },
+    "lime-aurora": {
+      "$value": "#ccff66",
+      "$type": "color",
+      "$description": "Lime Aurora — The huge soft circle behind the closing call to action, lime fading into cyan"
+    }
+  },
+  "font": {
+    "helvetica-now-display": {
+      "$value": "Helvetica Now Display",
+      "$type": "fontFamily",
+      "$description": "The whole voice of the site: 76px/300 hero, 62px and 56px/300 section headlines, 24px/300 card titles, 18px/500 buttons and 14.08px footer links. Light 300 at display sizes with zero tracking keeps big claims airy and clinical; body sizes tighten to -0.36px at 18px and -0.48px at 24px."
+    },
+    "ivar-display": {
+      "$value": "Ivar Display",
+      "$type": "fontFamily",
+      "$description": "Ivar Display Italic (the site loads an upright Regular too but never renders it), set only as the one or two emotive words inside each sans headline (healthcare at 91px, all in one place at 69px, and proven at 62px), always weight 400 at 1.0 line-height. The high-contrast italic is the signature human note against the light Helvetica."
+    }
+  },
+  "typography": {
+    "xs": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "12px",
+        "fontWeight": 400,
+        "lineHeight": 1.2,
+        "letterSpacing": "-0.027em"
+      },
+      "$type": "typography",
+      "$description": "Typography step xs at 12px"
+    },
+    "sm": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "14px",
+        "fontWeight": 400,
+        "lineHeight": 1,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step sm at 14px"
+    },
+    "sm-2": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "14px",
+        "fontWeight": 400,
+        "lineHeight": 1.5,
+        "letterSpacing": "-0.02em"
+      },
+      "$type": "typography",
+      "$description": "Typography step sm-2 at 14px"
+    },
+    "sm-3": {
+      "$value": {
+        "fontFamily": "Arial",
+        "fontSize": "14px",
+        "fontWeight": 400,
+        "lineHeight": 1.5,
+        "letterSpacing": "-0.009em"
+      },
+      "$type": "typography",
+      "$description": "Typography step sm-3 at 14px"
+    },
+    "sm-4": {
+      "$value": {
+        "fontFamily": "Arial",
+        "fontSize": "14px",
+        "fontWeight": 600,
+        "lineHeight": 1.5,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step sm-4 at 14px"
+    },
+    "sm-5": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "14px",
+        "fontWeight": 400,
+        "lineHeight": 1.5,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step sm-5 at 14px"
+    },
+    "sm-6": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "14px",
+        "fontWeight": 400,
+        "lineHeight": 1.2,
+        "letterSpacing": "-0.02em"
+      },
+      "$type": "typography",
+      "$description": "Typography step sm-6 at 14px"
+    },
+    "sm-7": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "14px",
+        "fontWeight": 400,
+        "lineHeight": 1.4,
+        "letterSpacing": "-0.02em"
+      },
+      "$type": "typography",
+      "$description": "Typography step sm-7 at 14px"
+    },
+    "sm-8": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "14px",
+        "fontWeight": 400,
+        "lineHeight": 1.2,
+        "letterSpacing": "-0.023em"
+      },
+      "$type": "typography",
+      "$description": "Typography step sm-8 at 14px"
+    },
+    "sm-9": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "14px",
+        "fontWeight": 400,
+        "lineHeight": 1.2,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step sm-9 at 14px"
+    },
+    "sm-10": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "14px",
+        "fontWeight": 400,
+        "lineHeight": 1,
+        "letterSpacing": "-0.02em"
+      },
+      "$type": "typography",
+      "$description": "Typography step sm-10 at 14px"
+    },
+    "sm-11": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "14px",
+        "fontWeight": 400,
+        "lineHeight": 1.5,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step sm-11 at 14px"
+    },
+    "base": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "15px",
+        "fontWeight": 700,
+        "lineHeight": 2.4,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step base at 15px"
+    },
+    "base-2": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "15px",
+        "fontWeight": 400,
+        "lineHeight": 2.4,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step base-2 at 15px"
+    },
+    "base-3": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "16px",
+        "fontWeight": 400,
+        "lineHeight": 1.5,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step base-3 at 16px"
+    },
+    "base-4": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "16px",
+        "fontWeight": 600,
+        "lineHeight": 1.5,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step base-4 at 16px"
+    },
+    "base-5": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "16px",
+        "fontWeight": 300,
+        "lineHeight": 1.5,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step base-5 at 16px"
+    },
+    "base-6": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "16px",
+        "fontWeight": 500,
+        "lineHeight": 1.5,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step base-6 at 16px"
+    },
+    "base-7": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "16px",
+        "fontWeight": 400,
+        "lineHeight": 1.2,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step base-7 at 16px"
+    },
+    "base-8": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "16px",
+        "fontWeight": 300,
+        "lineHeight": 1.2,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step base-8 at 16px"
+    },
+    "lg": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "18px",
+        "fontWeight": 500,
+        "lineHeight": 1.5,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step lg at 18px"
+    },
+    "lg-2": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "18px",
+        "fontWeight": 500,
+        "lineHeight": 1.5,
+        "letterSpacing": "-0.02em"
+      },
+      "$type": "typography",
+      "$description": "Typography step lg-2 at 18px"
+    },
+    "lg-3": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "18px",
+        "fontWeight": 400,
+        "lineHeight": 1.5,
+        "letterSpacing": "-0.02em"
+      },
+      "$type": "typography",
+      "$description": "Typography step lg-3 at 18px"
+    },
+    "lg-4": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "18px",
+        "fontWeight": 400,
+        "lineHeight": 1.3,
+        "letterSpacing": "-0.02em"
+      },
+      "$type": "typography",
+      "$description": "Typography step lg-4 at 18px"
+    },
+    "xl": {
+      "$value": {
+        "fontFamily": "Arial",
+        "fontSize": "20px",
+        "fontWeight": 700,
+        "lineHeight": 1.5,
+        "letterSpacing": "-0.01em"
+      },
+      "$type": "typography",
+      "$description": "Typography step xl at 20px"
+    },
+    "2xl": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "24px",
+        "fontWeight": 300,
+        "lineHeight": 1.2,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step 2xl at 24px"
+    },
+    "2xl-2": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "24px",
+        "fontWeight": 300,
+        "lineHeight": 1.5,
+        "letterSpacing": "-0.02em"
+      },
+      "$type": "typography",
+      "$description": "Typography step 2xl-2 at 24px"
+    },
+    "2xl-3": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "24px",
+        "fontWeight": 400,
+        "lineHeight": 1.5,
+        "letterSpacing": "-0.02em"
+      },
+      "$type": "typography",
+      "$description": "Typography step 2xl-3 at 24px"
+    },
+    "2xl-4": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "24px",
+        "fontWeight": 400,
+        "lineHeight": 1.3,
+        "letterSpacing": "-0.02em"
+      },
+      "$type": "typography",
+      "$description": "Typography step 2xl-4 at 24px"
+    },
+    "4xl": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "36px",
+        "fontWeight": 400,
+        "lineHeight": 1.5,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step 4xl at 36px"
+    },
+    "5xl": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "56px",
+        "fontWeight": 300,
+        "lineHeight": 1,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step 5xl at 56px"
+    },
+    "5xl-2": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "62px",
+        "fontWeight": 300,
+        "lineHeight": 1,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step 5xl-2 at 62px"
+    },
+    "5xl-3": {
+      "$value": {
+        "fontFamily": "Ivar Display",
+        "fontSize": "62px",
+        "fontWeight": 400,
+        "lineHeight": 1,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step 5xl-3 at 62px"
+    },
+    "5xl-4": {
+      "$value": {
+        "fontFamily": "Ivar Display",
+        "fontSize": "69px",
+        "fontWeight": 400,
+        "lineHeight": 1,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step 5xl-4 at 69px"
+    },
+    "5xl-5": {
+      "$value": {
+        "fontFamily": "Helvetica Now Display",
+        "fontSize": "76px",
+        "fontWeight": 300,
+        "lineHeight": 1,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step 5xl-5 at 76px"
+    },
+    "5xl-6": {
+      "$value": {
+        "fontFamily": "Ivar Display",
+        "fontSize": "91px",
+        "fontWeight": 400,
+        "lineHeight": 1,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Typography step 5xl-6 at 91px"
+    }
+  },
+  "spacing": {
+    "4": {
+      "$value": "4px",
+      "$type": "dimension",
+      "$description": "Spacing 4px"
+    },
+    "6": {
+      "$value": "6px",
+      "$type": "dimension",
+      "$description": "Spacing 6px"
+    },
+    "8": {
+      "$value": "8px",
+      "$type": "dimension",
+      "$description": "Spacing 8px"
+    },
+    "10": {
+      "$value": "10px",
+      "$type": "dimension",
+      "$description": "Spacing 10px"
+    },
+    "12": {
+      "$value": "12px",
+      "$type": "dimension",
+      "$description": "Spacing 12px"
+    },
+    "15": {
+      "$value": "15px",
+      "$type": "dimension",
+      "$description": "Spacing 15px"
+    },
+    "16": {
+      "$value": "16px",
+      "$type": "dimension",
+      "$description": "Spacing 16px"
+    },
+    "20": {
+      "$value": "20px",
+      "$type": "dimension",
+      "$description": "Spacing 20px"
+    },
+    "24": {
+      "$value": "24px",
+      "$type": "dimension",
+      "$description": "Spacing 24px"
+    },
+    "30": {
+      "$value": "30px",
+      "$type": "dimension",
+      "$description": "Spacing 30px"
+    },
+    "32": {
+      "$value": "32px",
+      "$type": "dimension",
+      "$description": "Spacing 32px"
+    },
+    "48": {
+      "$value": "48px",
+      "$type": "dimension",
+      "$description": "Spacing 48px"
+    },
+    "54": {
+      "$value": "54px",
+      "$type": "dimension",
+      "$description": "Spacing 54px"
+    },
+    "64": {
+      "$value": "64px",
+      "$type": "dimension",
+      "$description": "Spacing 64px"
+    },
+    "80": {
+      "$value": "80px",
+      "$type": "dimension",
+      "$description": "Spacing 80px"
+    },
+    "96": {
+      "$value": "96px",
+      "$type": "dimension",
+      "$description": "Spacing 96px"
+    },
+    "unit": {
+      "$value": "4px",
+      "$type": "dimension",
+      "$description": "Base spacing unit"
+    }
+  },
+  "radius": {
+    "md": {
+      "$value": "4px",
+      "$type": "dimension",
+      "$description": "Border radius md"
+    },
+    "md-2": {
+      "$value": "5px",
+      "$type": "dimension",
+      "$description": "Border radius md-2"
+    },
+    "lg": {
+      "$value": "8px",
+      "$type": "dimension",
+      "$description": "Border radius lg"
+    },
+    "xl": {
+      "$value": "12px",
+      "$type": "dimension",
+      "$description": "Border radius xl"
+    },
+    "xl-2": {
+      "$value": "15px",
+      "$type": "dimension",
+      "$description": "Border radius xl-2"
+    },
+    "3xl": {
+      "$value": "24px",
+      "$type": "dimension",
+      "$description": "Border radius 3xl"
+    },
+    "full": {
+      "$value": "1600px",
+      "$type": "dimension",
+      "$description": "Border radius full"
+    }
+  },
+  "shadow": {
+    "sm": {
+      "$value": "rgba(38, 54, 51, 0.12) 0px 0px 4px 4px",
+      "$type": "shadow",
+      "$description": "Shadow elevation sm"
+    },
+    "sm-2": {
+      "$value": "rgba(0, 0, 0, 0.2) 0px 0px 4px 0px",
+      "$type": "shadow",
+      "$description": "Shadow elevation sm-2"
+    }
+  },
+  "surface": {
+    "forest-canopy": {
+      "$value": "#013126",
+      "$type": "color",
+      "$description": "Surface level 0: Page field, hero frame, dark sections and footer panel."
+    },
+    "linen": {
+      "$value": "#ede9e3",
+      "$type": "color",
+      "$description": "Surface level 1: Inset features panel, outcomes band and announcement bar."
+    },
+    "oat-paper": {
+      "$value": "#e7e0d7",
+      "$type": "color",
+      "$description": "Surface level 1: Closing call-to-action field around the footer."
+    },
+    "pine-panel": {
+      "$value": "#035748",
+      "$type": "color",
+      "$description": "Surface level 2: NEW badges and the footer newsletter box on Forest."
+    },
+    "mist-white": {
+      "$value": "#f5fff9",
+      "$type": "color",
+      "$description": "Surface level 3: Member-story testimonial card on the jade stories field."
+    }
+  },
+  "$extensions": {
+    "com.refero.extraction": {
+      "url": "https://www.mavenclinic.com/",
+      "siteName": "Maven Clinic",
+      "extractedAt": "2026-11-06T20:56:52.522Z",
+      "variant": "extended"
+    }
+  }
+}

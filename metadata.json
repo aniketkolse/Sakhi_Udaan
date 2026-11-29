@@ -1,0 +1,6 @@
+{
+  "name": "Sakhi Udaan",
+  "description": "Continuity of Care & Rural Opportunity — Privacy-first health visit preparation, verified telemedicine, Jan Aushadhi generic medicine routing, and childcare-aware local livelihoods for women in India.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
