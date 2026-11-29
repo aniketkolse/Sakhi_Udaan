@@ -590,8 +590,6 @@ Four live scenarios judges can try right away:
   </tr>
 </table>
 
-<p style="margin-top:18px;color:#028c74;font-family:'Segoe UI',system-ui,sans-serif;font-size:12px;letter-spacing:2px;text-transform:uppercase">Built with care &amp; dignity for rural India · Pune Hacks by Nerds Room · PS 02</p>
-
 </div>
 
 
