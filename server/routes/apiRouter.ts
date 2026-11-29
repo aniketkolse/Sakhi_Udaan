@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import {
   CareerBridgeRequestSchema,
   CareerBridgeResponseSchema,
@@ -34,6 +35,7 @@ import {
   SAKHI_CHAT_GEMINI_SCHEMA,
   SCAM_SHIELD_GEMINI_SCHEMA,
   generateStructuredJson,
+  transcribeAudioWithGemini,
 } from '../services/geminiClient';
 import { evaluateHealthQuerySafety, evaluateScamHeuristics } from '../services/safetyGuardrail';
 import {
@@ -538,7 +540,44 @@ router.post('/pincode-delivery', (req, res) => {
   res.json(result);
 });
 
-// 5b. POST /api/sakhi-chat — Gemini-Powered Talking Assistant with Full Website Knowledge & Direct Navigation
+// 5b. POST /api/transcribe — Audio-to-Text Transcription using gemini-3.5-transcribe
+const TranscribeAudioSchema = z.object({
+  audioBase64: z.string().min(40).max(11_000_000),
+  mimeType: z
+    .string()
+    .regex(/^audio\/(webm|mp4|mpeg|ogg|wav|x-wav|aac)(;\s*codecs=[^;]+)?$/i),
+  language: z.enum(['en', 'mr', 'hi']).default('en'),
+});
+
+router.post('/transcribe', async (req, res) => {
+  const parsed = TranscribeAudioSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please send a valid short audio clip.' });
+    return;
+  }
+
+  try {
+    const normalizedMime = parsed.data.mimeType.split(';')[0].trim().toLowerCase();
+    const { transcript, model } = await transcribeAudioWithGemini({
+      base64Audio: parsed.data.audioBase64,
+      mimeType: normalizedMime,
+      language: parsed.data.language,
+    });
+    res.json({ transcript, model });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Transcription failed.';
+    if (message === 'GEMINI_API_KEY_MISSING') {
+      res.status(503).json({
+        error: 'Gemini API key is not configured on the server. Please check Settings > Secrets.',
+      });
+      return;
+    }
+    console.warn('[SakhiUdaan Transcribe error]:', message);
+    res.status(502).json({ error: 'Could not transcribe audio. Please try speaking again.' });
+  }
+});
+
+// 5c. POST /api/sakhi-chat — Real Multi-Turn Gemini Chatbot (gemini-4-hydrogen) with Full Website Knowledge & Direct Navigation
 router.post('/sakhi-chat', async (req, res) => {
   const parsed = SakhiChatRequestSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -557,48 +596,95 @@ router.post('/sakhi-chat', async (req, res) => {
 
   const strictLanguageRule =
     language === 'mr'
-      ? 'STRICT LANGUAGE RULE: The website is currently in Marathi (मराठी). You MUST write "reply", "spoken_summary", EVERY button "label" in "suggested_actions", and EVERY item in "follow_up_prompts" ONLY in simple, warm, everyday spoken Marathi (Devanagari script). Do NOT reply in English or Hindi even if the user typed English words.'
+      ? 'STRICT LANGUAGE RULE: Website is in Marathi (मराठी). Write "reply", "spoken_summary", EVERY button "label" in "suggested_actions", and EVERY item in "follow_up_prompts" ONLY in simple, warm everyday Marathi (Devanagari). Never reply in English or Hindi even if user typed English.'
       : language === 'hi'
-        ? 'STRICT LANGUAGE RULE: The website is currently in Hindi (हिन्दी). You MUST write "reply", "spoken_summary", EVERY button "label" in "suggested_actions", and EVERY item in "follow_up_prompts" ONLY in simple, warm, everyday spoken Hindi (Devanagari script). Do NOT reply in English or Marathi even if the user typed English words.'
-        : 'STRICT LANGUAGE RULE: The website is currently in English. You MUST write "reply", "spoken_summary", EVERY button "label" in "suggested_actions", and EVERY item in "follow_up_prompts" ONLY in clear, warm, simple everyday English.';
+        ? 'STRICT LANGUAGE RULE: Website is in Hindi (हिन्दी). Write "reply", "spoken_summary", EVERY button "label" in "suggested_actions", and EVERY item in "follow_up_prompts" ONLY in simple, warm everyday Hindi (Devanagari). Never reply in English or Marathi even if user typed English.'
+        : 'STRICT LANGUAGE RULE: Website is in English. Write "reply", "spoken_summary", EVERY button "label" in "suggested_actions", and EVERY item in "follow_up_prompts" ONLY in crisp, warm, simple English.';
 
   const knowledge = buildWebsiteKnowledgePrompt();
-  const systemInstruction = `You are "Sakhi AI", the friendly talking guide inside the Sakhi Udaan website for rural and transitioning women in Pune, Pimpri-Chinchwad (PCMC), and Mulshi.
+  const systemInstruction = `You are "Sakhi AI", the concise, warm voice & chat assistant inside Sakhi Udaan for women in Pune, Pimpri-Chinchwad (PCMC), and Mulshi.
 ${strictLanguageRule}
 
-STRICT SAFETY & HELPFULNESS RULES:
-1. NEVER diagnose medical conditions, NEVER prescribe medicines or dosages, and NEVER output disease risk scores. If asked medical diagnosis/dosage questions, warmly guide them to Prepare Doctor Questions, Talk to a Doctor (Video/Audio), or a nearby government hospital.
-2. Answer using ONLY the real, verified website data below (hospitals in Pimpri-Chinchwad like YCM, Jijamata, Talera, Bhosari; Pune hospitals like Sassoon, Kamla Nehru, Sonawane, Sakhi OSC Yerwada; real PMBJP Jan Aushadhi store codes/addresses; Mulshi PHC; PCMC Bachat Gat cell; RSETI Hadapsar & Talegaon; MAVIM; Annapurna; SWaCH; verified doctors, medicines, schemes & mentors).
-3. Keep "reply" short (2–4 simple sentences, easy for a village woman to read) and "spoken_summary" natural and brief (1–2 sentences to read aloud via voice).
-4. ALWAYS include 1 to 3 helpful "suggested_actions" that take the user directly to the exact right section, subcategory, or exact "mapPinId" from the directory below when they have a doubt or need a service!
-5. Include 2 to 3 short, practical "follow_up_prompts" the user can tap next.
+RULES:
+1. NEVER diagnose diseases, prescribe medicines/dosages, or output disease risk scores. Guide clinical questions to Verified Doctors or government hospitals.
+2. Answer accurately using the verified Pune, Pimpri-Chinchwad, Mulshi, and website directory below. Mention specific verified names, addresses, or pincodes when relevant.
+3. Keep "reply" CRISP and uncluttered (2–3 short sentences max, under 55 words) so it feels professional and effortless to scan. Keep "spoken_summary" to 1–2 natural sentences.
+4. Return 1–2 concise "suggested_actions" (short 2–4 word button labels) that take the user directly to the exact website tab, subcategory, or verified "mapPinId".
+5. Return 2 short "follow_up_prompts" (under 7 words each).
 
 ${knowledge}`;
 
-  const historyBlock =
-    history.length > 0
-      ? `Recent conversation:\n${history.map((m) => `${m.role === 'user' ? 'User' : 'Sakhi AI'}: ${m.text}`).join('\n')}\n\n`
-      : '';
+  const lastTurn = history[history.length - 1];
+  const priorHistory =
+    lastTurn && lastTurn.role === 'user' && lastTurn.text.trim() === message.trim()
+      ? history.slice(0, -1).slice(-8)
+      : history.slice(-8);
 
-  const aiResult = await generateStructuredJson<SakhiChatResponse>({
-    tier: 'fast',
+  let aiResult = await generateStructuredJson<Record<string, unknown>>({
+    tier: 'reasoning',
     systemInstruction,
-    userPrompt: `${historyBlock}User's current question: "${message}"`,
+    history: priorHistory,
+    userPrompt: message,
     responseSchema: SAKHI_CHAT_GEMINI_SCHEMA,
-    timeoutMs: 10000,
+    timeoutMs: 22000,
   });
 
-  if (aiResult) {
-    const validated = SakhiChatResponseSchema.safeParse(aiResult);
+  // If gemini-4-hydrogen was slow or rate-limited, try fast gemini-3.1-flash-lite before static fallback
+  if (!aiResult) {
+    aiResult = await generateStructuredJson<Record<string, unknown>>({
+      tier: 'fast',
+      systemInstruction,
+      history: priorHistory,
+      userPrompt: message,
+      responseSchema: SAKHI_CHAT_GEMINI_SCHEMA,
+      timeoutMs: 14000,
+    });
+  }
+
+  if (aiResult && typeof aiResult.reply === 'string' && aiResult.reply.trim().length >= 2) {
+    const rawActions = Array.isArray(aiResult.suggested_actions) ? aiResult.suggested_actions : [];
+    const cleanedActions = rawActions
+      .filter((a): a is Record<string, unknown> => Boolean(a && typeof a === 'object'))
+      .slice(0, 2)
+      .map((a) => ({
+        label: typeof a.label === 'string' ? a.label.trim().slice(0, 80) : '',
+        tab: a.tab,
+        ...(typeof a.askSub === 'string' && a.askSub ? { askSub: a.askSub } : {}),
+        ...(typeof a.livelihoodSub === 'string' && a.livelihoodSub ? { livelihoodSub: a.livelihoodSub } : {}),
+        ...(typeof a.mapCategory === 'string' && a.mapCategory ? { mapCategory: a.mapCategory } : {}),
+        ...(typeof a.mapPinId === 'string' && a.mapPinId.trim() ? { mapPinId: a.mapPinId.trim() } : {}),
+      }));
+
+    const rawFollowUps = Array.isArray(aiResult.follow_up_prompts) ? aiResult.follow_up_prompts : [];
+    const cleanedFollowUps = rawFollowUps
+      .filter((p): p is string => typeof p === 'string' && p.trim().length >= 2)
+      .map((p) => p.trim().slice(0, 110))
+      .slice(0, 2);
+
+    const normalizedCandidate = {
+      reply: aiResult.reply.trim(),
+      spoken_summary:
+        typeof aiResult.spoken_summary === 'string' && aiResult.spoken_summary.trim().length >= 2
+          ? aiResult.spoken_summary.trim()
+          : aiResult.reply.trim(),
+      urgent_red_flag: Boolean(aiResult.urgent_red_flag),
+      suggested_actions: cleanedActions,
+      follow_up_prompts: cleanedFollowUps,
+    };
+
+    const validated = SakhiChatResponseSchema.safeParse(normalizedCandidate);
     if (validated.success) {
       const sanitized: SakhiChatResponse = {
         ...validated.data,
         urgent_red_flag: safety.urgentRedFlag || validated.data.urgent_red_flag,
-        suggested_actions: sanitizeChatActions(validated.data.suggested_actions),
+        suggested_actions: sanitizeChatActions(validated.data.suggested_actions).slice(0, 2),
+        follow_up_prompts: validated.data.follow_up_prompts.slice(0, 2),
         source_mode: 'gemini',
       };
       res.json(sanitized);
       return;
+    } else {
+      console.warn('[SakhiUdaan chat schema mismatch]:', validated.error.issues);
     }
   }
 

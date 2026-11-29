@@ -1,15 +1,29 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import type { LanguageCode } from '../../shared/types';
 
-const FAST_MODEL = process.env.GEMINI_MODEL_FAST || 'gemini-3.5-flash-lite';
-const REASONING_MODEL = process.env.GEMINI_MODEL_REASONING || 'gemini-4-hydrogen';
+// Validated active models per @google/genai guidelines:
+// - Fast structured JSON: gemini-3.1-flash-lite
+// - General & multi-turn chat: gemini-4-hydrogen
+// - Audio transcription: gemini-3.5-transcribe
+// - Real-time voice conversation: gemini-3.8-live (used in liveVoiceBridge.ts)
+const FAST_MODEL = process.env.GEMINI_MODEL_FAST || 'gemini-3.1-flash-lite';
+const GENERAL_MODEL = process.env.GEMINI_MODEL_GENERAL || 'gemini-4-hydrogen';
+const TRANSCRIBE_MODEL = 'gemini-3.5-transcribe';
 
 let cachedClient: GoogleGenAI | null = null;
+let cachedBetaClient: GoogleGenAI | null = null;
 
-function getGeminiClient(): GoogleGenAI | null {
+function readServerApiKey(): string | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY' || apiKey === 'your_google_ai_studio_api_key_here') {
     return null;
   }
+  return apiKey;
+}
+
+export function getGeminiClient(): GoogleGenAI | null {
+  const apiKey = readServerApiKey();
+  if (!apiKey) return null;
   if (!cachedClient) {
     cachedClient = new GoogleGenAI({
       apiKey,
@@ -23,30 +37,95 @@ function getGeminiClient(): GoogleGenAI | null {
   return cachedClient;
 }
 
+/**
+ * v1beta client required by @google/genai >= 3.x for Live API (gemini-3.8-live)
+ * and speech/transcription preview endpoints (gemini-3.5-transcribe), since v3.x defaults to v1.
+ */
+export function getGeminiBetaClient(): GoogleGenAI | null {
+  const apiKey = readServerApiKey();
+  if (!apiKey) return null;
+  if (!cachedBetaClient) {
+    cachedBetaClient = new GoogleGenAI({
+      apiKey,
+      apiVersion: 'v1beta',
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    });
+  }
+  return cachedBetaClient;
+}
+
+export interface ChatTurnInput {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
 export async function generateStructuredJson<T>(options: {
   tier: 'fast' | 'reasoning';
   systemInstruction: string;
   userPrompt: string;
+  history?: ChatTurnInput[];
   responseSchema: Record<string, unknown>;
   timeoutMs?: number;
 }): Promise<T | null> {
   const client = getGeminiClient();
   if (!client) {
+    console.warn('[SakhiUdaan Gemini] GEMINI_API_KEY not configured on server.');
     return null;
   }
 
-  const model = options.tier === 'reasoning' ? REASONING_MODEL : FAST_MODEL;
-  const timeoutMs = options.timeoutMs ?? 12000;
+  const model = options.tier === 'reasoning' ? GENERAL_MODEL : FAST_MODEL;
+  const timeoutMs = options.timeoutMs ?? 15000;
 
   try {
+    const normalizedHistory: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
+    for (const turn of options.history ?? []) {
+      const text = turn.text?.trim();
+      if (!text) continue;
+      const role = turn.role === 'assistant' ? 'model' : 'user';
+      // Gemini multi-turn history must begin with a user turn
+      if (normalizedHistory.length === 0 && role === 'model') continue;
+      const prev = normalizedHistory[normalizedHistory.length - 1];
+      if (prev && prev.role === role) {
+        prev.parts[0].text = `${prev.parts[0].text}\n${text}`;
+      } else {
+        normalizedHistory.push({ role, parts: [{ text }] });
+      }
+    }
+    // Ensure the last history turn before our new userPrompt is a model turn
+    if (normalizedHistory.length > 0 && normalizedHistory[normalizedHistory.length - 1].role === 'user') {
+      normalizedHistory.pop();
+    }
+
+    const contents =
+      normalizedHistory.length > 0
+        ? [
+            ...normalizedHistory,
+            {
+              role: 'user',
+              parts: [{ text: options.userPrompt }],
+            },
+          ]
+        : options.userPrompt;
+
+    const config: Record<string, unknown> = {
+      systemInstruction: options.systemInstruction,
+      responseMimeType: 'application/json',
+      responseSchema: options.responseSchema as never,
+    };
+
+    // Keep gemini-4-hydrogen responsive for interactive chat/roadmaps
+    if (model === 'gemini-4-hydrogen') {
+      config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+    }
+
     const requestPromise = client.models.generateContent({
       model,
-      contents: options.userPrompt,
-      config: {
-        systemInstruction: options.systemInstruction,
-        responseMimeType: 'application/json',
-        responseSchema: options.responseSchema as never,
-      },
+      contents: contents as never,
+      config: config as never,
     });
 
     const timeoutPromise = new Promise<never>((_, reject) => {
@@ -58,8 +137,73 @@ export async function generateStructuredJson<T>(options: {
     if (!text) return null;
     return JSON.parse(text) as T;
   } catch (err) {
-    console.warn(`[SakhiUdaan Gemini fallback triggered for ${model}]:`, err instanceof Error ? err.message : String(err));
+    console.warn(
+      `[SakhiUdaan Gemini fallback triggered for ${model}]:`,
+      err instanceof Error ? err.message : String(err)
+    );
     return null;
+  }
+}
+
+export async function transcribeAudioWithGemini(options: {
+  base64Audio: string;
+  mimeType: string;
+  language: LanguageCode;
+}): Promise<{ transcript: string; model: string }> {
+  const betaClient = getGeminiBetaClient();
+  const defaultClient = getGeminiClient();
+  if (!betaClient || !defaultClient) {
+    throw new Error('GEMINI_API_KEY_MISSING');
+  }
+
+  const langHint =
+    options.language === 'mr'
+      ? 'Marathi in Devanagari script (मराठी)'
+      : options.language === 'hi'
+        ? 'Hindi in Devanagari script (हिन्दी)'
+        : 'English';
+
+  const contents = {
+    parts: [
+      {
+        inlineData: {
+          mimeType: options.mimeType,
+          data: options.base64Audio,
+        },
+      },
+      {
+        text: `Listen carefully to the spoken audio. The speaker may speak in ${langHint} (or mix Indian English with Marathi/Hindi). Transcribe the exact spoken words cleanly into ${langHint}. Return ONLY the spoken transcript with no explanations, quotes, or timestamps. If there is only silence or background noise with no speech, return an empty string.`,
+      },
+    ],
+  };
+
+  let primaryError: unknown = null;
+  try {
+    const response = await betaClient.models.generateContent({
+      model: TRANSCRIBE_MODEL,
+      contents,
+    });
+    const transcript = (response.text ?? '').trim();
+    if (transcript.length > 0) {
+      return { transcript, model: TRANSCRIBE_MODEL };
+    }
+  } catch (err) {
+    primaryError = err;
+  }
+
+  // Secondary pass via multimodal gemini-4-hydrogen (excellent for Marathi, Hindi & Indian English speech)
+  try {
+    const fallbackResponse = await defaultClient.models.generateContent({
+      model: GENERAL_MODEL,
+      contents,
+      config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      },
+    });
+    const transcript = (fallbackResponse.text ?? '').trim();
+    return { transcript, model: GENERAL_MODEL };
+  } catch (fallbackErr) {
+    throw primaryError || fallbackErr;
   }
 }
 
@@ -217,4 +361,3 @@ export const SAKHI_CHAT_GEMINI_SCHEMA = {
     'follow_up_prompts',
   ],
 };
-

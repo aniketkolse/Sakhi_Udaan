@@ -1,6 +1,7 @@
-import { Briefcase, FolderLock, MapPin, Mic, Stethoscope } from 'lucide-react';
+import { Briefcase, FolderLock, MapPin, Stethoscope } from 'lucide-react';
 import type { ActiveTab, LanguageCode } from '../../../shared/types';
 import { UI_STRINGS } from '../../data/i18n';
+import { SakhiAiAvatar } from '../chat/SakhiAiAvatar';
 
 interface MobileBottomDockProps {
   activeTab: ActiveTab;
@@ -64,7 +65,7 @@ export function MobileBottomDock({
             aiActive ? 'ring-2 ring-inset ring-paper-white/40 font-semibold' : ''
           }`}
         >
-          <Mic className="w-5 h-5" aria-hidden="true" />
+          <SakhiAiAvatar size="xs" />
           <span className="text-[11px] leading-none whitespace-nowrap font-medium">
             {t.dockAi}
           </span>

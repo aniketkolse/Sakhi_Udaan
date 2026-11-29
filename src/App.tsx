@@ -6,6 +6,7 @@ import type {
   VerifiedMapPin,
 } from '../shared/types';
 import { AskConsultTab } from './components/ask/AskConsultTab';
+import { FloatingSakhiAiWidget } from './components/chat/FloatingSakhiAiWidget';
 import { SakhiAiChatTab } from './components/chat/SakhiAiChatTab';
 import { HeroEntry } from './components/home/HeroEntry';
 import { AnnouncementStrip } from './components/layout/AnnouncementStrip';
@@ -164,7 +165,9 @@ function SakhiUdaanShell() {
 
   useEffect(() => {
     document.documentElement.lang = isDecoyMode ? 'en' : vault.language;
-    document.title = isDecoyMode ? 'Daily Notes' : t.pageTitle;
+    document.title = isDecoyMode
+      ? 'Methi Bhaji, Chapati, Dal & Rice — Gharghuti Ruchkar'
+      : t.pageTitle;
   }, [isDecoyMode, vault.language, t.pageTitle]);
 
   const allMapPins = [...partnerPins, ...VERIFIED_MAP_PINS];
@@ -198,6 +201,7 @@ function SakhiUdaanShell() {
   if (isDecoyMode) {
     return (
       <DecoyScreen
+        language={vault.language}
         pinRequired={vault.pinEnabled}
         onVerifyPinAndRestore={async (pin) => {
           const ok = await unlockWithPin(pin);
@@ -270,7 +274,7 @@ function SakhiUdaanShell() {
         <div
           role="status"
           aria-live="polite"
-          className="no-print fixed bottom-20 lg:bottom-6 right-4 z-50 bg-forest-canopy text-paper-white border border-forest-canopy/20 px-4 py-3 rounded-[8px] text-sm font-medium max-w-sm shadow-dropdown"
+          className="no-print fixed bottom-20 lg:bottom-6 right-20 sm:right-24 z-50 bg-forest-canopy text-paper-white border border-forest-canopy/20 px-4 py-3 rounded-[8px] text-sm font-medium max-w-sm shadow-dropdown"
         >
           {statusToast}
         </div>
@@ -595,6 +599,21 @@ function SakhiUdaanShell() {
           </div>
         </div>
       </footer>
+
+      {/* Global Right-Edge Circular Light-Green Floating Sakhi AI Assistant */}
+      <FloatingSakhiAiWidget
+        language={vault.language}
+        hidden={activeTab === 'chat'}
+        onNavigate={handleNavigate}
+        onLogChatInteraction={(category) => {
+          void logZeroPiiEvent({
+            eventType: 'service_accessed',
+            category,
+            barrierReduced: 'verified_info',
+            districtBucket: 'Pune_PCMC',
+          });
+        }}
+      />
 
       {/* Mobile Bottom Dock + Dark-Green Sakhi AI Center Button */}
       <MobileBottomDock

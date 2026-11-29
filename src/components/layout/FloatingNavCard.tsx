@@ -10,7 +10,6 @@ import {
   GraduationCap,
   Landmark,
   MapPin,
-  Mic,
   Pill,
   ShieldAlert,
   ShieldCheck,
@@ -20,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { ActiveTab, LanguageCode, MapLayerCategory } from '../../../shared/types';
 import { UI_STRINGS } from '../../data/i18n';
+import { SakhiAiAvatar } from '../chat/SakhiAiAvatar';
 import { BrandLogo } from './BrandLogo';
 
 export type AskSubTab = 'prep' | 'video' | 'medicine';
@@ -289,13 +289,13 @@ export function FloatingNavCard({
             type="button"
             onClick={() => jump({ tab: 'chat' })}
             aria-current={activeTab === 'chat' ? 'page' : undefined}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-[4px] whitespace-nowrap shrink-0 transition-calm cursor-pointer bg-forest-canopy text-paper-white font-medium border ${
+            className={`inline-flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-[4px] whitespace-nowrap shrink-0 transition-calm cursor-pointer bg-forest-canopy text-paper-white font-medium border ${
               activeTab === 'chat'
                 ? 'border-forest-canopy ring-2 ring-forest-canopy/30'
                 : 'border-forest-canopy hover:bg-forest-canopy/90'
             }`}
           >
-            <Mic className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <SakhiAiAvatar size="xs" />
             <span>{t.navSakhiAi}</span>
           </button>
 
