@@ -7,7 +7,8 @@ import type { LanguageCode } from '../../shared/types';
 // - Audio transcription: gemini-3.5-transcribe
 // - Real-time voice conversation: gemini-3.8-live (used in liveVoiceBridge.ts)
 const FAST_MODEL = process.env.GEMINI_MODEL_FAST || 'gemini-3.1-flash-lite';
-const GENERAL_MODEL = process.env.GEMINI_MODEL_GENERAL || 'gemini-4-hydrogen';
+const GENERAL_MODEL =
+  process.env.GEMINI_MODEL_GENERAL || process.env.GEMINI_MODEL_REASONING || 'gemini-4-hydrogen';
 const TRANSCRIBE_MODEL = 'gemini-3.5-transcribe';
 
 let cachedClient: GoogleGenAI | null = null;

@@ -38,6 +38,10 @@ import {
   synthesizeSpeechWithGemini,
   transcribeAudioWithGemini,
 } from '../services/geminiClient';
+import {
+  isElevenLabsConfigured,
+  synthesizeSpeechWithElevenLabs,
+} from '../services/elevenLabsClient';
 import { evaluateHealthQuerySafety, evaluateScamHeuristics } from '../services/safetyGuardrail';
 import {
   buildSakhiChatFallback,
@@ -89,9 +93,9 @@ router.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'sakhi-udaan' });
 });
 
-// Public-safe runtime config (NEVER exposes GEMINI_API_KEY)
+// Public-safe runtime config (NEVER exposes GEMINI_API_KEY, ELEVENLABS_API_KEY, or server secrets)
 router.get('/public-config', (_req, res) => {
-  const key = process.env.VITE_GOOGLE_MAPS_API_KEY || process.env.GOOGLE_MAPS_API_KEY || '';
+  const key = process.env.VITE_GOOGLE_MAPS_API_KEY || '';
   res.json({
     mapsApiKey: key,
     googleMapsApiKey: key,
@@ -583,10 +587,17 @@ router.post('/transcribe', async (req, res) => {
   }
 });
 
-// 5b-2. POST /api/tts — Natural Speech Generation using gemini-3.8-flash-lite-tts
+// 5b-2. POST /api/tts — ElevenLabs Multilingual v2 Primary + Gemini TTS Fallback
 const TtsRequestSchema = z.object({
   text: z.string().trim().min(1).max(600),
   language: z.enum(['en', 'mr', 'hi']).default('en'),
+});
+
+router.get('/voice-status', (_req, res) => {
+  res.json({
+    elevenLabsConfigured: isElevenLabsConfigured(),
+    ttsAvailable: true,
+  });
 });
 
 router.post('/tts', async (req, res) => {
@@ -596,13 +607,26 @@ router.post('/tts', async (req, res) => {
     return;
   }
 
+  // Primary: ElevenLabs Multilingual v2 (crystal-clear Marathi, Hindi & Indian English voice)
+  if (isElevenLabsConfigured()) {
+    try {
+      const elevenResult = await synthesizeSpeechWithElevenLabs(parsed.data);
+      res.json(elevenResult);
+      return;
+    } catch (elevenErr) {
+      const msg = elevenErr instanceof Error ? elevenErr.message : 'ElevenLabs TTS failed.';
+      console.warn('[SakhiUdaan ElevenLabs TTS fallback -> Gemini]:', msg);
+    }
+  }
+
+  // Automatic Fallback: Gemini TTS (gemini-3.8-flash-lite-tts)
   try {
     const result = await synthesizeSpeechWithGemini(parsed.data);
-    res.json(result);
+    res.json({ ...result, provider: 'gemini' });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'TTS failed.';
     if (message === 'GEMINI_API_KEY_MISSING') {
-      res.status(500).json({ error: 'Gemini API key is not configured on the server.' });
+      res.status(500).json({ error: 'Voice API key is not configured on the server.' });
       return;
     }
     console.warn('[SakhiUdaan TTS error]:', message);

@@ -25,7 +25,15 @@ import {
   type AudioRecorderHandle,
   type LiveVoiceHandle,
 } from '../../utils/liveAudioClient';
-import { speakText, stopSpeaking } from '../../utils/speech';
+import {
+  isSpeechRecognitionSupported,
+  speakText,
+  startWebSpeechStream,
+  stopSpeaking,
+  type WebSpeechStreamHandle,
+} from '../../utils/speech';
+import { hasExplicitNavigationCommand } from '../../utils/speechDetection';
+import { VoiceWaveformIndicator } from '../common/VoiceWaveformIndicator';
 import type { NavDestination } from '../layout/FloatingNavCard';
 import { SakhiAiAvatar } from './SakhiAiAvatar';
 
@@ -156,13 +164,17 @@ export function SakhiAiPanel({
   const [messages, setMessages] = useState<ChatBubble[]>(() => [makeWelcome(language)]);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(true);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
 
-  // Audio transcription state (16kHz WAV -> gemini-3.5-transcribe + gemini-4-hydrogen + browser live captions)
+  // Native Web Speech API voice input state (Marathi/Hindi/English detection + retry + waveform)
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
+  const [waveformBars, setWaveformBars] = useState<number[]>([]);
+  const [detectedVoiceLang, setDetectedVoiceLang] = useState<LanguageCode>(language);
+  const [retryCount, setRetryCount] = useState(0);
+  const speechHandleRef = useRef<WebSpeechStreamHandle | null>(null);
   const recorderRef = useRef<AudioRecorderHandle | null>(null);
 
   // Real-time Gemini Live voice state (gemini-3.8-live)
@@ -179,6 +191,14 @@ export function SakhiAiPanel({
     stopSpeaking();
     setSpeakingId(null);
     setNotice(null);
+    setDetectedVoiceLang(language);
+    if (speechHandleRef.current) {
+      speechHandleRef.current.cancel();
+      speechHandleRef.current = null;
+      setIsRecording(false);
+      setWaveformBars([]);
+      setRetryCount(0);
+    }
     if (liveHandleRef.current) {
       liveHandleRef.current.stop();
       liveHandleRef.current = null;
@@ -199,6 +219,7 @@ export function SakhiAiPanel({
 
   useEffect(() => {
     return () => {
+      speechHandleRef.current?.cancel();
       recorderRef.current?.cancel();
       liveHandleRef.current?.stop();
       stopSpeaking();
@@ -216,10 +237,21 @@ export function SakhiAiPanel({
     if (!ok) setSpeakingId(null);
   };
 
-  const sendMessage = async (raw: string, speakReply = false) => {
+  const sendMessage = async (
+    raw: string,
+    speakReply = false,
+    overrideLang?: LanguageCode
+  ) => {
     const trimmed = raw.trim();
     if (!trimmed || isLoading) return;
 
+    if (speechHandleRef.current) {
+      speechHandleRef.current.cancel();
+      speechHandleRef.current = null;
+      setIsRecording(false);
+      setWaveformBars([]);
+      setRetryCount(0);
+    }
     if (recorderRef.current) {
       recorderRef.current.cancel();
       recorderRef.current = null;
@@ -231,6 +263,9 @@ export function SakhiAiPanel({
     setSpeakingId(null);
     setNotice(null);
     setInputText('');
+
+    const replyLang = overrideLang || language;
+    const shouldAutoJump = hasExplicitNavigationCommand(trimmed);
 
     const userMsg: ChatBubble = {
       id: `u-${Date.now()}`,
@@ -253,7 +288,7 @@ export function SakhiAiPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: trimmed,
-          language,
+          language: replyLang,
           activeTab: 'chat',
           history: nextHistory,
         }),
@@ -277,7 +312,19 @@ export function SakhiAiPanel({
 
       if (autoSpeak || speakReply) {
         setSpeakingId(aiId);
-        speakText(data.spoken_summary || data.reply, language, () => setSpeakingId(null));
+        speakText(data.spoken_summary || data.reply, replyLang, () => setSpeakingId(null));
+      }
+
+      // If user explicitly gave a voice/text navigation command ("open map", "नकाशा उघडा"), jump automatically
+      if (shouldAutoJump && data.suggested_actions && data.suggested_actions.length > 0) {
+        const primaryAction = data.suggested_actions[0];
+        onNavigate({
+          tab: primaryAction.tab,
+          askSub: primaryAction.askSub,
+          livelihoodSub: primaryAction.livelihoodSub,
+          mapCategory: primaryAction.mapCategory,
+          mapPinId: primaryAction.mapPinId,
+        });
       }
     } catch {
       setMessages((prev) => [
@@ -291,9 +338,29 @@ export function SakhiAiPanel({
 
   const handleToggleTranscribeMic = async () => {
     setNotice(null);
+
+    // 1. Stop active native Web Speech API stream and send spoken text
+    if (isRecording && speechHandleRef.current) {
+      const handle = speechHandleRef.current;
+      speechHandleRef.current = null;
+      setIsRecording(false);
+      setWaveformBars([]);
+      setRetryCount(0);
+      const { transcript, detectedLanguage } = handle.stop();
+      const textToSend = (transcript || inputText).trim();
+      if (textToSend) {
+        void sendMessage(textToSend, true, detectedLanguage);
+      } else {
+        setNotice(c.noVoiceHeard);
+      }
+      return;
+    }
+
+    // 2. Stop fallback audio clip recorder (only used in browsers without Web Speech API)
     if (isRecording && recorderRef.current) {
       setIsRecording(false);
       setAudioLevel(0);
+      setWaveformBars([]);
       setIsTranscribing(true);
       try {
         const transcript = await recorderRef.current.stopAndTranscribe();
@@ -311,18 +378,71 @@ export function SakhiAiPanel({
       return;
     }
 
-    // Stop Live Voice if it was open before starting push-to-talk mic
+    // Stop Live Voice if it was open before starting voice input
     if (liveHandleRef.current) {
       liveHandleRef.current.stop();
       liveHandleRef.current = null;
       setLiveStatus('idle');
     }
 
+    stopSpeaking();
+    setDetectedVoiceLang(language);
+    setRetryCount(0);
+
+    // Primary: Native Web Speech API with enhanced Marathi/Hindi/English detection, retry logic & waveform
+    if (isSpeechRecognitionSupported()) {
+      const handle = startWebSpeechStream({
+        language,
+        continuous: true,
+        maxRetries: 3,
+        onInterim: (txt, detLang) => {
+          setInputText(txt);
+          setDetectedVoiceLang(detLang);
+        },
+        onFinal: (txt, detLang) => {
+          setInputText(txt);
+          setDetectedVoiceLang(detLang);
+        },
+        onDetectedLanguage: (detLang) => setDetectedVoiceLang(detLang),
+        onWaveform: (bars) => setWaveformBars(bars),
+        onRetryStatus: (attempt) => setRetryCount(attempt),
+        onError: (msg) => {
+          setNotice(msg);
+        },
+        onEnd: (finalTxt, detLang) => {
+          // If stream ended naturally on its own while active, clean up and send captured speech
+          if (speechHandleRef.current) {
+            speechHandleRef.current = null;
+            setIsRecording(false);
+            setWaveformBars([]);
+            setRetryCount(0);
+            const cleaned = finalTxt.trim();
+            if (cleaned) {
+              void sendMessage(cleaned, true, detLang);
+            }
+          }
+        },
+      });
+
+      if (handle) {
+        speechHandleRef.current = handle;
+        setIsRecording(true);
+        return;
+      }
+    }
+
+    // Graceful fallback only for browsers without native Web Speech API (e.g. Firefox)
     try {
-      stopSpeaking();
       const handle = await startAudioClipRecording({
         language,
-        onAudioLevel: (lvl) => setAudioLevel(lvl),
+        onAudioLevel: (lvl) => {
+          setAudioLevel(lvl);
+          setWaveformBars(
+            [0.35, 0.65, 0.9, 0.55, 1, 0.72, 0.85, 0.45, 0.78, 0.5, 0.68, 0.3].map((s) =>
+              Math.max(0.14, Math.min(1, lvl * s * 1.4))
+            )
+          );
+        },
         onInterimText: (txt) => setInputText(txt),
       });
       recorderRef.current = handle;
@@ -342,7 +462,14 @@ export function SakhiAiPanel({
       return;
     }
 
-    // Stop push-to-talk recorder if active
+    // Stop active voice dictation before starting 2-way Live Voice
+    if (speechHandleRef.current) {
+      speechHandleRef.current.cancel();
+      speechHandleRef.current = null;
+      setIsRecording(false);
+      setWaveformBars([]);
+      setRetryCount(0);
+    }
     if (recorderRef.current) {
       recorderRef.current.cancel();
       recorderRef.current = null;
@@ -612,23 +739,15 @@ export function SakhiAiPanel({
 
       {/* Compact Single-Row Composer with Audio Transcription Mic + Text Input + Send */}
       <div className="bg-paper-white border-t border-forest-canopy/10 p-2.5 sm:p-3 space-y-2 shrink-0">
-        {isRecording && (
-          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[6px] bg-red-50 border border-red-200 text-[11px] font-medium text-red-900">
-            <span className="inline-flex items-center gap-1.5 truncate">
-              <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse shrink-0" />
-              <span className="truncate">{c.recordingHint}</span>
-            </span>
-            <span className="inline-flex items-end gap-0.5 h-3.5 shrink-0" aria-hidden="true">
-              {[0.45, 0.85, 1, 0.65].map((scale, idx) => (
-                <span
-                  key={idx}
-                  className="w-1 rounded-full bg-red-600 transition-all duration-75"
-                  style={{ height: `${Math.max(3, Math.round(audioLevel * 14 * scale))}px` }}
-                />
-              ))}
-            </span>
-          </div>
-        )}
+        <VoiceWaveformIndicator
+          active={isRecording}
+          bars={waveformBars}
+          language={language}
+          detectedLanguage={detectedVoiceLang}
+          retryCount={retryCount}
+          interimPreview={inputText}
+          onStop={() => void handleToggleTranscribeMic()}
+        />
 
         {notice && (
           <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5">

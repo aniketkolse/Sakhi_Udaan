@@ -20,6 +20,7 @@ import { UI_STRINGS } from '../../data/i18n';
 import { localizeDemoKaamDraft } from '../../data/i18nCatalog';
 import { TABS_STRINGS } from '../../data/i18nTabs';
 import { speakText, startVoiceCapture, stopSpeaking } from '../../utils/speech';
+import { VoiceWaveformIndicator } from '../common/VoiceWaveformIndicator';
 import { buildWhatsAppUrl, formatKaamParichayWhatsApp } from '../../utils/whatsappShare';
 import { BrandLogo } from '../layout/BrandLogo';
 
@@ -89,6 +90,8 @@ export function KaamParichayBuilder({
     customWorkType ?? effectiveDraft?.preferredWorkType ?? DEFAULT_SAMPLES[language].workType;
 
   const [isListening, setIsListening] = useState(false);
+  const [waveformBars, setWaveformBars] = useState<number[]>([]);
+  const [detectedLang, setDetectedLang] = useState<LanguageCode>(language);
   const [voiceNote, setVoiceNote] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -97,16 +100,25 @@ export function KaamParichayBuilder({
 
   const handleVoiceSpeak = () => {
     setVoiceNote('');
+    setDetectedLang(language);
     setIsListening(true);
     startVoiceCapture({
       language,
-      onResult: (transcript) => {
+      onInterim: (_txt, detLang) => {
+        if (detLang) setDetectedLang(detLang);
+      },
+      onWaveform: (bars) => setWaveformBars(bars),
+      onResult: (transcript, detLang) => {
+        if (detLang) setDetectedLang(detLang);
         setCustomSummary((prev) => {
           const base = prev ?? '';
           return base ? `${base} ${transcript}` : transcript;
         });
       },
-      onEnd: () => setIsListening(false),
+      onEnd: () => {
+        setIsListening(false);
+        setWaveformBars([]);
+      },
       onError: (msg) => setVoiceNote(msg),
     });
   };
@@ -212,6 +224,13 @@ export function KaamParichayBuilder({
               <span>{isListening ? t.voiceListening : tl.kaamSpeakBtn}</span>
             </button>
           </div>
+          <VoiceWaveformIndicator
+            active={isListening}
+            bars={waveformBars}
+            language={language}
+            detectedLanguage={detectedLang}
+            compact
+          />
           <textarea
             id="kaam-spoken"
             rows={3}

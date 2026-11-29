@@ -20,6 +20,7 @@ import { UI_STRINGS } from '../../data/i18n';
 import { TABS_STRINGS } from '../../data/i18nTabs';
 import { VERIFIED_HELPLINES } from '../../data/verifiedDirectory';
 import { speakText, startVoiceCapture, stopSpeaking } from '../../utils/speech';
+import { VoiceWaveformIndicator } from '../common/VoiceWaveformIndicator';
 
 interface NonDiagnosticShieldProps {
   language: LanguageCode;
@@ -85,15 +86,27 @@ export function NonDiagnosticShield({
     }
   };
 
+  const [waveformBars, setWaveformBars] = useState<number[]>([]);
+  const [detectedLang, setDetectedLang] = useState<LanguageCode>(language);
+
   const handleVoiceInput = () => {
     setVoiceNote('');
+    setDetectedLang(language);
     setListening(true);
     startVoiceCapture({
       language,
-      onResult: (transcript) => {
+      onInterim: (_txt, detLang) => {
+        if (detLang) setDetectedLang(detLang);
+      },
+      onWaveform: (bars) => setWaveformBars(bars),
+      onResult: (transcript, detLang) => {
+        if (detLang) setDetectedLang(detLang);
         setQuery((prev) => (prev ? `${prev} ${transcript}` : transcript));
       },
-      onEnd: () => setListening(false),
+      onEnd: () => {
+        setListening(false);
+        setWaveformBars([]);
+      },
       onError: (msg) => setVoiceNote(msg),
     });
   };
@@ -145,6 +158,14 @@ export function NonDiagnosticShield({
         </div>
 
         <p className="text-sm text-moss-ink">{ta.prepDisclaimer}</p>
+
+        <VoiceWaveformIndicator
+          active={listening}
+          bars={waveformBars}
+          language={language}
+          detectedLanguage={detectedLang}
+          compact
+        />
 
         <textarea
           rows={3}
