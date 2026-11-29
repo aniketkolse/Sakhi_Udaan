@@ -1,11 +1,12 @@
-import { Component, type ErrorInfo, type ReactNode, useEffect, useState } from 'react';
+import * as React from 'react';
+import { Component, type ErrorInfo, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { AlertTriangle, ArrowRight, ExternalLink } from 'lucide-react';
 import type {
   ActiveTab,
   BarrierReducedType,
+  ImpactEventType,
   VerifiedMapPin,
 } from '../shared/types';
-import { AskConsultTab } from './components/ask/AskConsultTab';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { FloatingSakhiAiWidget } from './components/chat/FloatingSakhiAiWidget';
 import { SakhiAiChatTab } from './components/chat/SakhiAiChatTab';
@@ -22,10 +23,22 @@ import {
 } from './components/layout/FloatingNavCard';
 import { GuestModeBanner } from './components/layout/GuestModeBanner';
 import { MobileBottomDock } from './components/layout/MobileBottomDock';
-import { LivelihoodHubTab } from './components/livelihood/LivelihoodHubTab';
-import { UnifiedLifeWorkMap } from './components/map/UnifiedLifeWorkMap';
-import { PartnerImpactPortal } from './components/partner/PartnerImpactPortal';
-import { CareVaultTab } from './components/vault/CareVaultTab';
+
+const AskConsultTab = React.lazy(() =>
+  import('./components/ask/AskConsultTab').then((mod) => ({ default: mod.AskConsultTab }))
+);
+const CareVaultTab = React.lazy(() =>
+  import('./components/vault/CareVaultTab').then((mod) => ({ default: mod.CareVaultTab }))
+);
+const UnifiedLifeWorkMap = React.lazy(() =>
+  import('./components/map/UnifiedLifeWorkMap').then((mod) => ({ default: mod.UnifiedLifeWorkMap }))
+);
+const LivelihoodHubTab = React.lazy(() =>
+  import('./components/livelihood/LivelihoodHubTab').then((mod) => ({ default: mod.LivelihoodHubTab }))
+);
+const PartnerImpactPortal = React.lazy(() =>
+  import('./components/partner/PartnerImpactPortal').then((mod) => ({ default: mod.PartnerImpactPortal }))
+);
 import { UI_STRINGS } from './data/i18n';
 import { VERIFIED_MAP_PINS } from './data/verifiedDirectory';
 import { useAuthVault } from './hooks/useAuthVault';
@@ -328,46 +341,55 @@ function SakhiUdaanShell() {
         )}
 
         {activeTab === 'vault' && (
-          <CareVaultTab
-            vault={vault}
-            isGuestMode={isGuestMode}
-            isPinLocked={isPinLocked}
-            onToggleDiscreetMode={toggleDiscreetMode}
-            onUpdateBandwidth={updateBandwidth}
-            onAddCareNote={addCareNote}
-            onDeleteCareNote={deleteCareNote}
-            onAddReminder={addReminder}
-            onToggleReminder={toggleReminder}
-            onDeleteReminder={deleteReminder}
-            onEnablePin={enablePinLock}
-            onLockNow={lockVaultNow}
-            onUnlockWithPin={unlockWithPin}
-            onDisablePin={disablePinLock}
-            onWipeAll={wipeAllLocalData}
-            onNavigate={handleNavigate}
-          />
+          <Suspense fallback={
+            <div className="min-h-[300px] bg-linen rounded-[8px] animate-pulse" />
+          }>
+            <CareVaultTab
+              vault={vault}
+              isGuestMode={isGuestMode}
+              isPinLocked={isPinLocked}
+              onToggleDiscreetMode={toggleDiscreetMode}
+              onUpdateBandwidth={updateBandwidth}
+              onAddCareNote={addCareNote}
+              onDeleteCareNote={deleteCareNote}
+              onAddReminder={addReminder}
+              onToggleReminder={toggleReminder}
+              onDeleteReminder={deleteReminder}
+              onEnablePin={enablePinLock}
+              onLockNow={lockVaultNow}
+              onUnlockWithPin={unlockWithPin}
+              onDisablePin={disablePinLock}
+              onWipeAll={wipeAllLocalData}
+              onNavigate={handleNavigate}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'ask' && (
-          <AskConsultTab
-            language={vault.language}
-            activeSubTab={askSubTab}
-            onChangeSubTab={setAskSubTab}
-            lifeStage={vault.lifeStageBandwidth.stage}
-            careNotes={vault.careNotes}
-            discreetMode={vault.discreetMode}
-            onSaveQuestionsToVault={saveDoctorQuestionsToVault}
-            onSaveConsultNote={addCareNote}
-            onNavigate={handleNavigate}
-            onLogZeroPii={(eventType, category, barrier) => {
-              void logZeroPiiEvent({
-                eventType,
-                category,
-                barrierReduced: barrier,
-                districtBucket: 'Pune_Rural',
-              });
-            }}
-          />
+          <Suspense fallback={
+            <div className="min-h-[300px] bg-linen rounded-[8px] animate-pulse" />
+          }>
+            <AskConsultTab
+              language={vault.language}
+              activeSubTab={askSubTab}
+              onChangeSubTab={setAskSubTab}
+              lifeStage={vault.lifeStageBandwidth.stage}
+              careNotes={vault.careNotes}
+              discreetMode={vault.discreetMode}
+              onSaveQuestionsToVault={saveDoctorQuestionsToVault}
+              onSaveConsultNote={addCareNote}
+              onNavigate={handleNavigate}
+              onLogZeroPii={
+                (eventType: ImpactEventType, category: string, barrier?: BarrierReducedType) => {
+                void logZeroPiiEvent({
+                  eventType,
+                  category,
+                  barrierReduced: barrier,
+                  districtBucket: 'Pune_Rural',
+                });
+              }}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'chat' && (
@@ -386,75 +408,87 @@ function SakhiUdaanShell() {
         )}
 
         {activeTab === 'map' && (
-          <UnifiedLifeWorkMap
-            pins={allMapPins}
-            language={vault.language}
-            liteMode={vault.liteMode}
-            mapsApiKey={mapsApiKey}
-            mapsQuotaExceeded={mapsQuotaExceeded}
-            selectedCategory={mapCategory}
-            onChangeCategory={setMapCategory}
-            selectedPinIdFromNav={mapFocusPinId}
-            defaultPincode={vault.villagePincode || '411018'}
-            onLogReferralCompleted={handleReferralCompleted}
-            onLogServiceAccessed={(category) => {
-              void logZeroPiiEvent({
-                eventType: 'service_accessed',
-                category,
-                districtBucket: 'Pune_PCMC',
-              });
-            }}
-          />
+          <Suspense fallback={
+            <div className="min-h-[400px] bg-linen rounded-[8px] animate-pulse" />
+          }>
+            <UnifiedLifeWorkMap
+              pins={allMapPins}
+              language={vault.language}
+              liteMode={vault.liteMode}
+              mapsApiKey={mapsApiKey}
+              mapsQuotaExceeded={mapsQuotaExceeded}
+              selectedCategory={mapCategory}
+              onChangeCategory={setMapCategory}
+              selectedPinIdFromNav={mapFocusPinId}
+              defaultPincode={vault.villagePincode || '411018'}
+              onLogReferralCompleted={handleReferralCompleted}
+              onLogServiceAccessed={(category: string) => {
+                void logZeroPiiEvent({
+                  eventType: 'service_accessed',
+                  category,
+                  districtBucket: 'Pune_PCMC',
+                });
+              }}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'livelihood' && (
-          <LivelihoodHubTab
-            language={vault.language}
-            vault={vault}
-            activeSubTab={livelihoodSubTab}
-            onChangeSubTab={setLivelihoodSubTab}
-            onSaveKaamParichay={saveKaamParichay}
-            onToggleThirtyDayStep={toggleThirtyDayStep}
-            onToggleStartedPathway={toggleStartedPathway}
-            onLogPathwayStarted={(category) => {
-              void logZeroPiiEvent({
-                eventType: 'pathway_started',
-                category,
-                barrierReduced: 'work_clarity',
-                districtBucket: 'Pune_Rural',
-              });
-            }}
-            onLogScamChecked={(verdict) => {
-              recordScamCheckHistory(verdict, `Scam Shield check (${verdict})`);
-              void logZeroPiiEvent({
-                eventType: 'scam_checked',
-                category: `verdict_${verdict.toLowerCase()}`,
-                barrierReduced: verdict === 'RED' ? 'privacy_safe' : 'verified_info',
-                districtBucket: 'Pune_Rural',
-              });
-            }}
-            onLogMentorSession={(category) => {
-              void logZeroPiiEvent({
-                eventType: 'teleconsult_joined',
-                category,
-                barrierReduced: 'work_clarity',
-                districtBucket: 'Pune_Rural',
-              });
-            }}
-          />
+          <Suspense fallback={
+            <div className="min-h-[300px] bg-linen rounded-[8px] animate-pulse" />
+          }>
+            <LivelihoodHubTab
+              language={vault.language}
+              vault={vault}
+              activeSubTab={livelihoodSubTab}
+              onChangeSubTab={setLivelihoodSubTab}
+              onSaveKaamParichay={saveKaamParichay}
+              onToggleThirtyDayStep={toggleThirtyDayStep}
+              onToggleStartedPathway={toggleStartedPathway}
+              onLogPathwayStarted={(category: string) => {
+                void logZeroPiiEvent({
+                  eventType: 'pathway_started',
+                  category,
+                  barrierReduced: 'work_clarity',
+                  districtBucket: 'Pune_Rural',
+                });
+              }}
+              onLogScamChecked={(verdict: 'GREEN' | 'AMBER' | 'RED') => {
+                recordScamCheckHistory(verdict, `Scam Shield check (${verdict})`);
+                void logZeroPiiEvent({
+                  eventType: 'scam_checked',
+                  category: `verdict_${verdict.toLowerCase()}`,
+                  barrierReduced: verdict === 'RED' ? 'privacy_safe' : 'verified_info',
+                  districtBucket: 'Pune_Rural',
+                });
+              }}
+              onLogMentorSession={(category: string) => {
+                void logZeroPiiEvent({
+                  eventType: 'teleconsult_joined',
+                  category,
+                  barrierReduced: 'work_clarity',
+                  districtBucket: 'Pune_Rural',
+                });
+              }}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'partner' && (
-          <PartnerImpactPortal
-            language={vault.language}
-            aggregates={aggregates}
-            recentEvents={recentEvents}
-            lastSentPayload={lastSentPayload}
-            lastEncryptedEnvelope={lastEncryptedEnvelope}
-            onResourcePublished={(newPin) => {
-              setPartnerPins((prev) => [newPin, ...prev]);
-            }}
-          />
+          <Suspense fallback={
+            <div className="min-h-[300px] bg-linen rounded-[8px] animate-pulse" />
+          }>
+            <PartnerImpactPortal
+              language={vault.language}
+              aggregates={aggregates}
+              recentEvents={recentEvents}
+              lastSentPayload={lastSentPayload}
+              lastEncryptedEnvelope={lastEncryptedEnvelope}
+              onResourcePublished={(newPin: VerifiedMapPin) => {
+                setPartnerPins((prev) => [newPin, ...prev]);
+              }}
+            />
+          </Suspense>
         )}
       </main>
 

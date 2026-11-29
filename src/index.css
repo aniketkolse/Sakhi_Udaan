@@ -107,6 +107,10 @@ h1, h2, h3 {
   transition: color 0.35s ease, background-color 0.35s ease, border-color 0.35s ease, opacity 0.35s ease, transform 0.35s ease;
 }
 
+#sakhi-map img {
+  max-width: none;
+}
+
 /* Lite / Low-Bandwidth Mode */
 .lite-mode img:not(.brand-logo-img),
 .lite-mode .decorative-gradient,
@@ -127,6 +131,11 @@ h1, h2, h3 {
 }
 
 /* Clean 1-Page Printable Doctor Visit & Kaam Parichay Card */
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
 @media print {
   body {
     background: #ffffff !important;

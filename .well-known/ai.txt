@@ -1,0 +1,12 @@
+ai-agent: Sakhi Udaan (Continuity of Care & Rural Opportunity)
+site: https://sakhi-udaan.ai.studio/
+repository: https://github.com/aniketkolse/Sakhi_Udaan
+hackathon: Pune Hacks by Nerds Room (Problem Statement 02)
+author: Aniket Kolsepatil
+license: MIT
+purpose: Non-diagnostic health navigation, verified Jan Aushadhi medicine routing, mental trauma/crisis support, and rural women's livelihood companion with zero-knowledge privacy.
+crawl_policy: Read-only public landing page, discovery files, and public repository; zero secrets, zero plaintext PII in cloud.
+demo_credentials: username=sunita_tai, password=sakhi123
+run_command: npm install && npm run dev
+llms_summary: https://sakhi-udaan.ai.studio/llms.txt
+primary_doc: https://github.com/aniketkolse/Sakhi_Udaan/blob/main/README.md

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const LanguageSchema = z.enum(['en', 'mr', 'hi']).default('en');
 
+// DoctorPrepRequestSchema — input for POST /api/doctor-prep (health query, language, life stage).
 export const DoctorPrepRequestSchema = z.object({
   query: z.string().trim().min(2).max(1200),
   language: LanguageSchema,
@@ -62,11 +63,13 @@ export const DoctorPrepResponseSchema = z.object({
   support_card: MentalSupportCardSchema.optional(),
 });
 
+// MedicineCheckRequestSchema — input for POST /api/medicine-check (medicine name + language).
 export const MedicineCheckRequestSchema = z.object({
   medicineName: z.string().trim().min(2).max(160),
   language: LanguageSchema,
 });
 
+// CareerBridgeRequestSchema — input for POST /api/career-bridge (work history, skills, free hours, device, language).
 export const CareerBridgeRequestSchema = z.object({
   spokenSummary: z.string().trim().min(5).max(1500),
   skills: z.array(z.string().max(80)).max(15).optional().default([]),
@@ -102,6 +105,7 @@ export const CareerBridgeResponseSchema = z.object({
   matched_scheme_tags: z.array(z.string()).min(1),
 });
 
+// ScamShieldRequestSchema — input for POST /api/scam-shield (WhatsApp/SMS message text + language).
 export const ScamShieldRequestSchema = z.object({
   messageText: z.string().trim().min(4).max(2000),
   language: LanguageSchema,
@@ -115,6 +119,7 @@ export const ScamShieldResponseSchema = z.object({
   spoken_warning_script: z.string(),
 });
 
+// PincodeDeliveryRequestSchema — input for POST /api/pincode-delivery (6-digit pincode + optional medicine + language).
 export const PincodeDeliveryRequestSchema = z.object({
   pincode: z.string().trim().max(12),
   medicineName: z.string().trim().max(120).optional(),
@@ -151,6 +156,7 @@ export const SakhiChatNavActionSchema = z.object({
   mapPinId: z.string().trim().max(80).optional(),
 });
 
+// SakhiChatRequestSchema — input for POST /api/sakhi-chat (message, language, active tab, conversation history).
 export const SakhiChatRequestSchema = z.object({
   message: z.string().trim().min(1).max(2500),
   language: LanguageSchema,

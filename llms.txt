@@ -1,0 +1,38 @@
+# Sakhi Udaan
+> Continuity of Care & Rural Opportunity — Pune Hacks by Nerds Room (PS 02)
+> Live Site: https://sakhi-udaan.ai.studio/
+> Repository: https://github.com/aniketkolse/Sakhi_Udaan
+> Built by: Aniket Kolsepatil
+
+## Purpose
+Free, voice-first (Marathi, Hindi, English), privacy-by-design health continuity and rural livelihoods companion for women on shared family phones.
+
+## Key Features
+1. Zero-Knowledge Phone or Username Auth (sessionStorage auto-lock + Web Crypto AES-GCM-256 encrypted vault sync)
+2. Shared-Phone Stealth: Instant `Esc` Quick-Hide decoy screen ("Daily Notes"), Discreet Reminder Masking, and 1-tap wipe ASHA/NGO Guest Mode
+3. 3-Mode Non-Diagnostic & Mental Crisis Shield (standard care prep, emotional trauma sanctuary, and crisis prevention with 60-sec Guided Breathing + 1-tap Tele-MANAS 14416, Women Helpline 181, Emergency 112)
+4. Verified Specialist Video Consults (weak-network audio fallback) + PMBJP Jan Aushadhi Generic Medicines (~80% typical savings) + Honest Village Pincode Delivery Check
+5. Unified 5-Layer Life & Work Google Map (Clinics/AAM, Pharmacies/Jan Aushadhi, Local Work, Anganwadi/Palna Creches, RSETI/JSS/NAVYA Skilling) + Live Net Take-Home Calculator
+6. Rural Livelihood Hub: 60-sec voice Kaam Parichay card + ATS resume, Bachat Gat/Sakhi/Mudra checklists, and WhatsApp Scam Shield (GREEN/AMBER/RED)
+7. Low-Bandwidth Lite Mode + B2B/B2G Partner Portal with Zero-PII Telemetry Inspector
+
+## Tech Stack
+React 19 · TypeScript · Vite · Tailwind CSS v4 · Node.js · Express · Google Gemini API (@google/genai) · Firebase Firestore · Web Crypto AES-GCM-256 · Google Maps · Jitsi WebRTC · Web Speech STT/TTS
+
+## Quick Start
+git clone https://github.com/aniketkolse/Sakhi_Udaan.git
+cd Sakhi_Udaan
+npm install
+cp .env.example .env.local
+npm run dev
+
+## Demo Account (For Judges & Evaluators)
+Username: sunita_tai
+Password: sakhi123
+Persona: Sunita Tai — Mulshi Village (412108), postpartum care + rural livelihood workflow on a shared phone.
+
+## API Endpoints
+GET /api/health · GET /api/public-config · POST /api/auth/{register,login,logout} · GET /api/auth/me · GET/PUT /api/vault · POST /api/doctor-prep · POST /api/medicine-check · POST /api/career-bridge · POST /api/scam-shield · POST /api/pincode-delivery · POST /api/transcribe · POST /api/tts · POST /api/sakhi-chat · GET/POST /api/impact · WS /api/live-voice
+
+## Read More
+https://github.com/aniketkolse/Sakhi_Udaan/blob/main/README.md

@@ -1,8 +1,27 @@
 {
-  "name": "react-example",
+  "name": "sakhi-udaan",
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "description": "Sakhi Udaan — Continuity of Care & Rural Opportunity. Free, voice-first (Marathi, Hindi, English), privacy-by-design health continuity and rural livelihoods companion for women on shared family phones. Pune Hacks by Nerds Room (PS 02).",
+  "homepage": "https://sakhi-udaan.ai.studio/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aniketkolse/Sakhi_Udaan.git"
+  },
+  "keywords": [
+    "pune-hacks",
+    "rural-healthcare",
+    "women-empowerment",
+    "gemini-api",
+    "firebase",
+    "privacy-by-design",
+    "non-diagnostic-ai",
+    "jan-aushadhi",
+    "sakhi-udaan"
+  ],
+  "author": "Aniket Kolsepatil",
+  "license": "MIT",
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build",

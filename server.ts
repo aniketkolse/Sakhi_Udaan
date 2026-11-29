@@ -3,6 +3,7 @@ import express from 'express';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
+import zlib from 'zlib';
 import { createServer as createViteServer } from 'vite';
 import apiRouter from './server/routes/apiRouter';
 import authRouter from './server/routes/auth';
@@ -53,6 +54,44 @@ async function startServer() {
   // Allow up to 12MB JSON payload for /api/transcribe base64 audio clips
   app.use(express.json({ limit: '12mb' }));
 
+  // Gzip/Brotli compression for text assets (HTML, JS, CSS, XML, TXT, JSON, SVG)
+  app.use((req, res, next) => {
+    const acceptEncoding = req.headers['accept-encoding'] || '';
+    const supportsGzip = acceptEncoding.includes('gzip');
+    const supportsBrotli = acceptEncoding.includes('br');
+    const originalSend = res.send;
+    res.send = function (body: unknown) {
+      if (
+        typeof body === 'string' ||
+        Buffer.isBuffer(body)
+      ) {
+        const contentType = res.getHeader('Content-Type') || '';
+        const isCompressible =
+          typeof contentType === 'string' &&
+          (contentType.includes('text/') ||
+            contentType.includes('application/json') ||
+            contentType.includes('application/xml') ||
+            contentType.includes('application/manifest+json') ||
+            contentType.includes('image/svg+xml'));
+        if (isCompressible) {
+          const buffer = Buffer.isBuffer(body) ? body : Buffer.from(String(body));
+          if (supportsBrotli) {
+            res.setHeader('Content-Encoding', 'br');
+            res.setHeader('Content-Length', String(zlib.brotliCompressSync(buffer).length));
+            return originalSend.call(this, zlib.brotliCompressSync(buffer));
+          }
+          if (supportsGzip) {
+            res.setHeader('Content-Encoding', 'gzip');
+            res.setHeader('Content-Length', String(zlib.gzipSync(buffer).length));
+            return originalSend.call(this, zlib.gzipSync(buffer));
+          }
+        }
+      }
+      return originalSend.call(this, body);
+    };
+    next();
+  });
+
   app.use('/api/auth', apiRateLimiter, authRouter);
   app.use('/api/vault', apiRateLimiter, vaultRouter);
   app.use('/api', apiRateLimiter, apiRouter);
@@ -83,13 +122,62 @@ async function startServer() {
     }
   );
 
+  // Discovery files for AI crawlers & agents (served before the SPA catch-all).
+  // Resolve from dist/ in production, fall back to public/ in dev.
+  function serveDiscoveryFile(
+    req: express.Request,
+    res: express.Response,
+    fileName: string,
+    contentType: string
+  ): void {
+    const distPath = path.resolve(process.cwd(), 'dist', fileName);
+    const publicPath = path.resolve(process.cwd(), 'public', fileName);
+    const target = fs.existsSync(distPath) ? distPath : publicPath;
+    if (!fs.existsSync(target)) {
+      res.status(404).type('text/plain').send('Not Found');
+      return;
+    }
+    res.setHeader('Content-Type', `${contentType}; charset=utf-8`);
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.sendFile(target);
+  }
+
+  app.get('/robots.txt', (req, res) => {
+    serveDiscoveryFile(req, res, 'robots.txt', 'text/plain');
+  });
+  app.get('/llms.txt', (req, res) => {
+    serveDiscoveryFile(req, res, 'llms.txt', 'text/plain');
+  });
+  app.get('/sitemap.xml', (req, res) => {
+    serveDiscoveryFile(req, res, 'sitemap.xml', 'application/xml');
+  });
+  app.get('/manifest.json', (req, res) => {
+    serveDiscoveryFile(req, res, 'manifest.json', 'application/manifest+json');
+  });
+  app.get('/.well-known/ai.txt', (req, res) => {
+    serveDiscoveryFile(req, res, '.well-known/ai.txt', 'text/plain');
+  });
+
   if (IS_PROD) {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
+    // Cache immutable assets for 1 year; index.html never cached.
+    app.use('/assets', express.static(distDir, { dotfiles: 'allow', maxAge: '1y', immutable: true }));
+    app.use(express.static(distDir, { dotfiles: 'allow' }));
     app.get('*', (_req, res) => {
+      const { pathname } = new URL(_req.url, 'http://localhost');
+      const hasStaticExtension = /\.(txt|xml|json|js|css|svg|png|jpg|webp|ico|map)$/i.test(
+        pathname
+      );
+      if (hasStaticExtension) {
+        res.status(404).type('text/plain').send('Not Found');
+        return;
+      }
+      if (pathname === '/' || pathname === '/index.html') {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
       const indexFile = path.join(distDir, 'index.html');
       if (fs.existsSync(indexFile)) {
-        res.sendFile(indexFile);
+        res.status(200).type('text/html').sendFile(indexFile);
       } else {
         res.status(503).send('Build output missing. Run npm run build first.');
       }

@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+Disallow: /api/auth/
+Disallow: /api/vault
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://sakhi-udaan.ai.studio/sitemap.xml

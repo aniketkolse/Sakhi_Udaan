@@ -117,11 +117,13 @@ const recentZeroPiiEvents: ZeroPiiImpactEvent[] = [
   },
 ];
 
+// GET /api/health — Service health check. Returns { ok: true, service: 'sakhi-udaan' }.
 router.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'sakhi-udaan' });
 });
 
-// Public-safe runtime config (NEVER exposes GEMINI_API_KEY, ELEVENLABS_API_KEY, or server secrets)
+// GET /api/public-config — Public-safe runtime config (never exposes server secrets).
+// Returns only referrer-restricted client keys (Google Maps API key).
 router.get('/public-config', (_req, res) => {
   const key = process.env.VITE_GOOGLE_MAPS_API_KEY || '';
   res.json({
@@ -130,7 +132,10 @@ router.get('/public-config', (_req, res) => {
   });
 });
 
-// 1. POST /api/doctor-prep — Three-Mode Non-Diagnostic Shield, Emotional Support & Crisis Prevention
+// POST /api/doctor-prep — Three-Mode Non-Diagnostic Shield.
+// Stage-1 deterministic guardrail + Gemini classification returns standard_care_prep,
+// emotional_support, or crisis_intervention. Never diagnoses, prescribes, or scans prescriptions.
+// Crisis/wrong-step queries return immediately with 14416/181/112 helplines — zero LLM wait.
 router.post('/doctor-prep', async (req, res) => {
   const parsed = DoctorPrepRequestSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -257,7 +262,9 @@ STRICT NON-DIAGNOSTIC RULES (NEVER VIOLATE):
   res.json(fallback);
 });
 
-// 2. POST /api/medicine-check — PMBJP Jan Aushadhi & CDSCO Generic Verification
+// POST /api/medicine-check — PMBJP Jan Aushadhi & CDSCO Generic Verification.
+// Matches prescribed medicine to generic salt, returns ~80% savings vs branded price,
+// pharmacist checklist, storage note, and honest pincode delivery routing.
 router.post('/medicine-check', async (req, res) => {
   const parsed = MedicineCheckRequestSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -508,7 +515,9 @@ router.post('/medicine-check', async (req, res) => {
   res.json(payload);
 });
 
-// 3. POST /api/career-bridge — Kaam Parichay & 30-Day Micro-Skill Roadmap (gemini-4-hydrogen)
+// POST /api/career-bridge — Kaam Parichay & 30-Day Micro-Skill Roadmap.
+// Returns voice work card, transferable strengths, formal resume bullets, recommended roles,
+// matched scheme tags, and a 30-day step plan calibrated to daily free hours & device access.
 router.post('/career-bridge', async (req, res) => {
   const parsed = CareerBridgeRequestSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -558,7 +567,9 @@ RULES:
   res.json(fallback);
 });
 
-// 4. POST /api/scam-shield — WhatsApp Job & Scheme Fraud Detector
+// POST /api/scam-shield — WhatsApp Job & Scheme Fraud Detector.
+// Returns GREEN / AMBER / RED verdict with risk signals, plain explanation, safe next steps,
+// and spoken warning script. Deterministic RED heuristics are never downgraded by LLM.
 router.post('/scam-shield', async (req, res) => {
   const parsed = ScamShieldRequestSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -611,7 +622,9 @@ Return verdict GREEN (official/legitimate), AMBER (unverified — verify before 
   res.json(buildScamShieldFallback(messageText, language));
 });
 
-// 5. POST /api/pincode-delivery — Honest 6-Digit Village Delivery Check
+// POST /api/pincode-delivery — Honest 6-Digit Village Delivery Check.
+// Returns urban e-pharmacy delivery (1-2 days) vs rural Taluka pickup fallback (4-6 days delay),
+// nearest Jan Aushadhi Kendra, and honest notice about prescription requirements.
 router.post('/pincode-delivery', (req, res) => {
   const parsed = PincodeDeliveryRequestSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -626,7 +639,8 @@ router.post('/pincode-delivery', (req, res) => {
   res.json(result);
 });
 
-// 5b. POST /api/transcribe — Audio-to-Text Transcription using gemini-3.5-transcribe
+// POST /api/transcribe — Audio-to-Text Transcription.
+// Primary: ElevenLabs Scribe STT. Fallback: Gemini transcribe. Accepts base64 audio (webm/mp4/wav/ogg/aac).
 const TranscribeAudioSchema = z.object({
   audioBase64: z.string().min(40).max(11_000_000),
   mimeType: z
@@ -685,12 +699,14 @@ router.post('/transcribe', async (req, res) => {
   }
 });
 
-// 5b-2. POST /api/tts — ElevenLabs Multilingual v2 Primary + Gemini TTS Fallback
+// POST /api/tts — Text-to-Speech.
+// Primary: ElevenLabs Multilingual v2. Fallback: Gemini TTS. Returns audio for Marathi, Hindi, English.
 const TtsRequestSchema = z.object({
   text: z.string().trim().min(1).max(600),
   language: z.enum(['en', 'mr', 'hi']).default('en'),
 });
 
+// GET /api/voice-status — Voice provider availability (ElevenLabs, Token Harbor, Gemini Live).
 router.get('/voice-status', (_req, res) => {
   res.json({
     elevenLabsConfigured: isElevenLabsConfigured(),
@@ -766,7 +782,10 @@ function devanagariLooksLikeLanguage(text: string, language: LanguageCode): bool
   return hindiScore > 0 || marathiScore === 0;
 }
 
-// 5c. POST /api/sakhi-chat — Real Multi-Turn Gemini Chatbot (gemini-4-hydrogen) with Full Website Knowledge & Direct Navigation
+// POST /api/sakhi-chat — Multi-turn Sakhi AI Chatbot.
+// Token Harbor (primary) / Gemini (fallback) with full website knowledge directory.
+// Returns reply, spoken_summary, suggested_actions for in-app navigation, follow_up_prompts.
+// Crisis/emergency queries return immediately with helplines — zero LLM wait.
 router.post('/sakhi-chat', async (req, res) => {
   const parsed = SakhiChatRequestSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -985,7 +1004,9 @@ ${knowledge}`;
   res.json(buildSakhiChatFallback(message, language));
 });
 
-// 6. GET & POST /api/impact — Strictly Zero-PII Outcome Aggregates
+// GET /api/impact — Zero-PII outcome aggregates (completed referrals, services accessed, pathways started, scams blocked, barriers reduced).
+// POST /api/impact — Write-only zero-PII telemetry event (eventType, category, districtBucket, monthBucket, barrierReduced).
+// No names, phones, or locations ever stored.
 router.get('/impact', (_req, res) => {
   res.json({
     aggregates: impactAggregates,
@@ -994,6 +1015,7 @@ router.get('/impact', (_req, res) => {
 });
 
 router.post('/impact', (req, res) => {
+  // Write-only zero-PII telemetry — field whitelist enforced by Zod + firestore.rules.
   const parsed = ImpactEventRequestSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
