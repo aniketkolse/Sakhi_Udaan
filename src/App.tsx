@@ -6,6 +6,7 @@ import type {
   VerifiedMapPin,
 } from '../shared/types';
 import { AskConsultTab } from './components/ask/AskConsultTab';
+import { SakhiAiChatTab } from './components/chat/SakhiAiChatTab';
 import { HeroEntry } from './components/home/HeroEntry';
 import { AnnouncementStrip } from './components/layout/AnnouncementStrip';
 import { BrandLogo } from './components/layout/BrandLogo';
@@ -77,6 +78,7 @@ function SakhiUdaanShell() {
   const [askSubTab, setAskSubTab] = useState<AskSubTab>('prep');
   const [livelihoodSubTab, setLivelihoodSubTab] = useState<LivelihoodSubTab>('kaam');
   const [mapCategory, setMapCategory] = useState<MapCategoryFilter>('all');
+  const [mapFocusPinId, setMapFocusPinId] = useState<string | undefined>(undefined);
 
   const [isDecoyMode, setIsDecoyMode] = useState(false);
   const [mapsApiKey, setMapsApiKey] = useState<string>(
@@ -171,7 +173,12 @@ function SakhiUdaanShell() {
     setActiveTab(dest.tab);
     if (dest.askSub) setAskSubTab(dest.askSub);
     if (dest.livelihoodSub) setLivelihoodSubTab(dest.livelihoodSub);
-    if (dest.mapCategory) setMapCategory(dest.mapCategory);
+    if (dest.mapCategory) {
+      setMapCategory(dest.mapCategory);
+    } else if (dest.mapPinId) {
+      setMapCategory('all');
+    }
+    setMapFocusPinId(dest.mapPinId);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -324,6 +331,21 @@ function SakhiUdaanShell() {
           />
         )}
 
+        {activeTab === 'chat' && (
+          <SakhiAiChatTab
+            language={vault.language}
+            onNavigate={handleNavigate}
+            onLogChatInteraction={(category) => {
+              void logZeroPiiEvent({
+                eventType: 'service_accessed',
+                category,
+                barrierReduced: 'verified_info',
+                districtBucket: 'Pune_PCMC',
+              });
+            }}
+          />
+        )}
+
         {activeTab === 'map' && (
           <UnifiedLifeWorkMap
             pins={allMapPins}
@@ -333,13 +355,14 @@ function SakhiUdaanShell() {
             mapsQuotaExceeded={mapsQuotaExceeded}
             selectedCategory={mapCategory}
             onChangeCategory={setMapCategory}
-            defaultPincode={vault.villagePincode || '412108'}
+            selectedPinIdFromNav={mapFocusPinId}
+            defaultPincode={vault.villagePincode || '411018'}
             onLogReferralCompleted={handleReferralCompleted}
             onLogServiceAccessed={(category) => {
               void logZeroPiiEvent({
                 eventType: 'service_accessed',
                 category,
-                districtBucket: 'Pune_Rural',
+                districtBucket: 'Pune_PCMC',
               });
             }}
           />
@@ -573,11 +596,11 @@ function SakhiUdaanShell() {
         </div>
       </footer>
 
-      {/* Mobile Bottom Dock + Voice Mic FAB */}
+      {/* Mobile Bottom Dock + Dark-Green Sakhi AI Center Button */}
       <MobileBottomDock
         activeTab={activeTab}
         onSelectTab={handleTabChange}
-        onQuickVoiceAsk={() => handleNavigate({ tab: 'ask', askSub: 'prep' })}
+        onQuickVoiceAsk={() => handleNavigate({ tab: 'chat' })}
         language={vault.language}
       />
     </div>

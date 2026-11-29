@@ -100,7 +100,7 @@ export function MapPinDrawer({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={language === 'mr' ? 'बंद करा' : language === 'hi' ? 'बंद करें' : 'Close'}
           className="p-2 rounded-[4px] border border-forest-canopy/15 bg-paper-white text-moss-ink hover:text-forest-canopy cursor-pointer"
         >
           <X className="w-4 h-4" />

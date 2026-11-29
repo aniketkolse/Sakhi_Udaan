@@ -10,6 +10,7 @@ import {
   GraduationCap,
   Landmark,
   MapPin,
+  Mic,
   Pill,
   ShieldAlert,
   ShieldCheck,
@@ -30,6 +31,7 @@ export interface NavDestination {
   askSub?: AskSubTab;
   livelihoodSub?: LivelihoodSubTab;
   mapCategory?: MapCategoryFilter;
+  mapPinId?: string;
 }
 
 interface FloatingNavCardProps {
@@ -281,6 +283,21 @@ export function FloatingNavCard({
               </div>
             )}
           </div>
+
+          {/* Center Dark-Green AI Talking Chatbot (Right Between Career & Map) */}
+          <button
+            type="button"
+            onClick={() => jump({ tab: 'chat' })}
+            aria-current={activeTab === 'chat' ? 'page' : undefined}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-[4px] whitespace-nowrap shrink-0 transition-calm cursor-pointer bg-forest-canopy text-paper-white font-medium border ${
+              activeTab === 'chat'
+                ? 'border-forest-canopy ring-2 ring-forest-canopy/30'
+                : 'border-forest-canopy hover:bg-forest-canopy/90'
+            }`}
+          >
+            <Mic className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{t.navSakhiAi}</span>
+          </button>
 
           {/* Category 3: Nearby Map */}
           <div

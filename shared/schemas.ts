@@ -103,3 +103,39 @@ export const ImpactEventRequestSchema = z
     monthBucket: z.string().regex(/^20[2-9][0-9]-(0[1-9]|1[0-2])$/),
   })
   .strict();
+
+export const SakhiChatNavActionSchema = z.object({
+  label: z.string().trim().min(2).max(90),
+  tab: z.enum(['home', 'vault', 'ask', 'map', 'livelihood', 'partner']),
+  askSub: z.enum(['prep', 'video', 'medicine']).optional(),
+  livelihoodSub: z.enum(['kaam', 'schemes', 'scam', 'mentors']).optional(),
+  mapCategory: z
+    .enum(['all', 'clinic_aam', 'pharmacy_generic', 'local_work', 'childcare_palna', 'skilling_hub'])
+    .optional(),
+  mapPinId: z.string().trim().max(80).optional(),
+});
+
+export const SakhiChatRequestSchema = z.object({
+  message: z.string().trim().min(1).max(800),
+  language: LanguageSchema,
+  activeTab: z.enum(['home', 'vault', 'ask', 'chat', 'map', 'livelihood', 'partner']).optional().default('chat'),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'assistant']),
+        text: z.string().trim().min(1).max(600),
+      })
+    )
+    .max(10)
+    .optional()
+    .default([]),
+});
+
+export const SakhiChatResponseSchema = z.object({
+  reply: z.string().min(2),
+  spoken_summary: z.string().min(2),
+  urgent_red_flag: z.boolean().default(false),
+  suggested_actions: z.array(SakhiChatNavActionSchema).max(3).default([]),
+  follow_up_prompts: z.array(z.string().min(2).max(120)).max(3).default([]),
+});
+

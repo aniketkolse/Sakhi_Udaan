@@ -21,3 +21,12 @@ test('flags invalid 4-digit pincode cleanly', () => {
   const res = evaluatePincodeDelivery('4121', 'IFA', 'en');
   assert.equal(res.valid, false);
 });
+
+test('routes Pimpri-Chinchwad pincode 411018 to real Pimpri Jan Aushadhi Kendra PMBJK01600', () => {
+  const res = evaluatePincodeDelivery('411018', 'Calcium', 'en');
+  assert.equal(res.valid, true);
+  assert.equal(res.deliveryMode, 'urban_epharmacy');
+  assert.ok(res.areaLabel.includes('Pimpri'));
+  assert.ok(res.nearestOfflineKendra.name.includes('PMBJK01600'));
+});
+

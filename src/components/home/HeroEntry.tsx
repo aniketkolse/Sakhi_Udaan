@@ -11,6 +11,7 @@ import {
   GraduationCap,
   Landmark,
   MapPin,
+  Mic,
   Pill,
   ShieldAlert,
   ShieldCheck,
@@ -393,6 +394,50 @@ export function HeroEntry({
               })}
             </div>
           </div>
+        </div>
+
+        {/* Calm Dark-Green Talking Sakhi AI Guide Card (First-Time Friendly) */}
+        <div className="bg-forest-canopy text-paper-white rounded-[12px] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="flex items-start gap-4 max-w-2xl">
+            <span className="w-12 h-12 rounded-[8px] bg-paper-white/12 border border-paper-white/20 flex items-center justify-center shrink-0">
+              <Mic className="w-5 h-5 text-paper-white" aria-hidden="true" />
+            </span>
+            <div className="space-y-1">
+              <p className="text-xs font-medium uppercase tracking-wider text-paper-white/75">
+                {t.navSakhiAi}
+              </p>
+              <h3 className="text-xl sm:text-2xl font-light text-paper-white leading-snug">
+                {language === 'mr'
+                  ? 'कुठे क्लिक करायचे समजत नाही का? सखी AI ला थेट बोला.'
+                  : language === 'hi'
+                    ? 'कहाँ क्लिक करना है समझ नहीं आ रहा? सखी AI से सीधे बोलें।'
+                    : 'Not sure where to tap? Just speak or ask Sakhi AI.'}
+              </h3>
+              <p className="text-sm text-paper-white/85 leading-relaxed">
+                {language === 'mr'
+                  ? 'तुमच्या भाषेत प्रश्न विचारा — पिंपरी, पुणे व मुळशीतील सरकारी दवाखाने, स्वस्त जन औषधी, काम, बचत गट किंवा योजनांची माहिती घेऊन थेट त्या पानावर जा.'
+                  : language === 'hi'
+                    ? 'अपनी भाषा में पूछें — पिंपरी, पुणे व मुलशी के सरकारी अस्पताल, सस्ती जन औषधि, काम, बचत गट या योजनाओं की जानकारी लेकर सीधे उसी पेज पर जाएँ।'
+                    : 'Ask in English, Marathi, or Hindi — get verified Pune & Pimpri-Chinchwad hospital, Jan Aushadhi, work, or scheme answers and jump straight to that screen.'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigate({ tab: 'chat' })}
+            className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[50px] rounded-[4px] bg-paper-white text-forest-canopy text-sm sm:text-base font-medium hover:bg-linen transition-calm shrink-0 cursor-pointer"
+          >
+            <Mic className="w-4 h-4" aria-hidden="true" />
+            <span>
+              {language === 'mr'
+                ? 'सखी AI शी बोला'
+                : language === 'hi'
+                  ? 'सखी AI से बात करें'
+                  : 'Talk to Sakhi AI'}
+            </span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </button>
         </div>
 
         {/* Clean Horizontal Nearby Map Strip */}

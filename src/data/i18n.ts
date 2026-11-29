@@ -23,6 +23,7 @@ export interface UiStrings {
   navHome: string;
   navDoctorsCategory: string;
   navCareerCategory: string;
+  navSakhiAi: string;
   navMapCategory: string;
   navVault: string;
   navAsk: string;
@@ -52,8 +53,13 @@ export interface UiStrings {
   subMapTraining: string;
   mapLegendNearby: string;
   mapLegendSelected: string;
+  mapAreaAll: string;
+  mapAreaPcmc: string;
+  mapAreaPune: string;
+  mapAreaRural: string;
   dockCare: string;
   dockAsk: string;
+  dockAi: string;
   dockMap: string;
   dockWork: string;
   dockMicAria: string;
@@ -155,6 +161,7 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     navHome: 'Home',
     navDoctorsCategory: 'Doctors & Health',
     navCareerCategory: 'Career & Work',
+    navSakhiAi: 'Sakhi AI',
     navMapCategory: 'Nearby Map',
     navVault: 'My Health Notes',
     navAsk: 'Doctors & Health',
@@ -184,11 +191,16 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     subMapTraining: 'Free Training Centers (RSETI)',
     mapLegendNearby: 'Nearby place',
     mapLegendSelected: 'Selected place',
+    mapAreaAll: 'All Pune & Pimpri',
+    mapAreaPcmc: 'Pimpri-Chinchwad',
+    mapAreaPune: 'Pune City',
+    mapAreaRural: 'Mulshi / Rural',
     dockCare: 'Notes',
     dockAsk: 'Doctors',
+    dockAi: 'Sakhi AI',
     dockMap: 'Map',
     dockWork: 'Career',
-    dockMicAria: 'Speak your question now',
+    dockMicAria: 'Talk to Sakhi AI now',
     heroTitleStart: 'Trusted doctors and local work, made ',
     heroTitleAccent: 'simple.',
     heroSubtitle:
@@ -308,6 +320,7 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     navHome: 'होम',
     navDoctorsCategory: 'डॉक्टर व आरोग्य',
     navCareerCategory: 'काम व करियर',
+    navSakhiAi: 'सखी AI',
     navMapCategory: 'जवळचा नकाशा',
     navVault: 'माझ्या आरोग्य नोंदी',
     navAsk: 'डॉक्टर व आरोग्य',
@@ -337,11 +350,16 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     subMapTraining: 'मोफत प्रशिक्षण केंद्र (RSETI)',
     mapLegendNearby: 'जवळचे ठिकाण',
     mapLegendSelected: 'निवडलेले ठिकाण',
+    mapAreaAll: 'संपूर्ण पुणे व पिंपरी',
+    mapAreaPcmc: 'पिंपरी-चिंचवड',
+    mapAreaPune: 'पुणे शहर',
+    mapAreaRural: 'मुळशी / ग्रामीण',
     dockCare: 'नोंदी',
     dockAsk: 'डॉक्टर',
+    dockAi: 'सखी AI',
     dockMap: 'नकाशा',
     dockWork: 'काम',
-    dockMicAria: 'तुमचा प्रश्न बोलून सांगा',
+    dockMicAria: 'सखी AI शी बोला',
     heroTitleStart: 'भरवशाचे डॉक्टर आणि गावाजवळचे काम, अगदी ',
     heroTitleAccent: 'सोप्या भाषेत.',
     heroSubtitle:
@@ -458,6 +476,7 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     navHome: 'होम',
     navDoctorsCategory: 'डॉक्टर व सेहत',
     navCareerCategory: 'काम व करियर',
+    navSakhiAi: 'सखी AI',
     navMapCategory: 'पास का नक्शा',
     navVault: 'मेरे सेहत नोट्स',
     navAsk: 'डॉक्टर व सेहत',
@@ -487,11 +506,16 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     subMapTraining: 'मुफ़्त ट्रेनिंग सेंटर (RSETI)',
     mapLegendNearby: 'पास की जगह',
     mapLegendSelected: 'चुनी हुई जगह',
+    mapAreaAll: 'पूरा पुणे व पिंपरी',
+    mapAreaPcmc: 'पिंपरी-चिंचवड',
+    mapAreaPune: 'पुणे शहर',
+    mapAreaRural: 'मुलशी / ग्रामीण',
     dockCare: 'नोट्स',
     dockAsk: 'डॉक्टर',
+    dockAi: 'सखी AI',
     dockMap: 'नक्शा',
     dockWork: 'काम',
-    dockMicAria: 'अपना सवाल बोलकर पूछें',
+    dockMicAria: 'सखी AI से बात करें',
     heroTitleStart: 'भरोसेमंद डॉक्टर और गाँव के पास काम, अब बेहद ',
     heroTitleAccent: 'आसान।',
     heroSubtitle:

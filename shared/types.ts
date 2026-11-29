@@ -1,6 +1,6 @@
 export type LanguageCode = 'en' | 'mr' | 'hi';
 
-export type ActiveTab = 'home' | 'vault' | 'ask' | 'map' | 'livelihood' | 'partner';
+export type ActiveTab = 'home' | 'vault' | 'ask' | 'chat' | 'map' | 'livelihood' | 'partner';
 
 export type LifeStageKey = 'postpartum' | 'caregiving' | 'returning' | 'skilling' | 'general';
 
@@ -283,3 +283,22 @@ export interface ImpactAggregates {
   barriersReduced: number;
   updatedAtISO: string;
 }
+
+export interface SakhiChatNavAction {
+  label: string;
+  tab: Exclude<ActiveTab, 'chat'>;
+  askSub?: 'prep' | 'video' | 'medicine';
+  livelihoodSub?: 'kaam' | 'schemes' | 'scam' | 'mentors';
+  mapCategory?: MapLayerCategory | 'all';
+  mapPinId?: string;
+}
+
+export interface SakhiChatResponse {
+  reply: string;
+  spoken_summary: string;
+  urgent_red_flag: boolean;
+  suggested_actions: SakhiChatNavAction[];
+  follow_up_prompts: string[];
+  source_mode?: 'gemini' | 'fallback';
+}
+

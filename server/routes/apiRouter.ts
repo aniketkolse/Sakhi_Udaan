@@ -7,6 +7,8 @@ import {
   ImpactEventRequestSchema,
   MedicineCheckRequestSchema,
   PincodeDeliveryRequestSchema,
+  SakhiChatRequestSchema,
+  SakhiChatResponseSchema,
   ScamShieldRequestSchema,
   ScamShieldResponseSchema,
 } from '../../shared/schemas';
@@ -15,6 +17,7 @@ import type {
   DoctorPrepResponse,
   ImpactAggregates,
   MedicineCheckResponse,
+  SakhiChatResponse,
   ScamShieldResponse,
   ZeroPiiImpactEvent,
 } from '../../shared/types';
@@ -28,10 +31,16 @@ import {
   CAREER_BRIDGE_GEMINI_SCHEMA,
   DOCTOR_PREP_GEMINI_SCHEMA,
   MEDICINE_LOCALIZE_GEMINI_SCHEMA,
+  SAKHI_CHAT_GEMINI_SCHEMA,
   SCAM_SHIELD_GEMINI_SCHEMA,
   generateStructuredJson,
 } from '../services/geminiClient';
 import { evaluateHealthQuerySafety, evaluateScamHeuristics } from '../services/safetyGuardrail';
+import {
+  buildSakhiChatFallback,
+  buildWebsiteKnowledgePrompt,
+  sanitizeChatActions,
+} from '../services/sakhiChatLogic';
 import { evaluatePincodeDelivery } from './pincodeLogic';
 
 const router = Router();
@@ -527,6 +536,73 @@ router.post('/pincode-delivery', (req, res) => {
     parsed.data.language
   );
   res.json(result);
+});
+
+// 5b. POST /api/sakhi-chat — Gemini-Powered Talking Assistant with Full Website Knowledge & Direct Navigation
+router.post('/sakhi-chat', async (req, res) => {
+  const parsed = SakhiChatRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please ask a short question (1–800 characters).' });
+    return;
+  }
+
+  const { message, language, history } = parsed.data;
+  const safety = evaluateHealthQuerySafety(message);
+
+  // Emergency override ALWAYS returns immediately with 112/181 + nearest 24x7 hospitals
+  if (safety.urgentRedFlag) {
+    res.json(buildSakhiChatFallback(message, language));
+    return;
+  }
+
+  const strictLanguageRule =
+    language === 'mr'
+      ? 'STRICT LANGUAGE RULE: The website is currently in Marathi (मराठी). You MUST write "reply", "spoken_summary", EVERY button "label" in "suggested_actions", and EVERY item in "follow_up_prompts" ONLY in simple, warm, everyday spoken Marathi (Devanagari script). Do NOT reply in English or Hindi even if the user typed English words.'
+      : language === 'hi'
+        ? 'STRICT LANGUAGE RULE: The website is currently in Hindi (हिन्दी). You MUST write "reply", "spoken_summary", EVERY button "label" in "suggested_actions", and EVERY item in "follow_up_prompts" ONLY in simple, warm, everyday spoken Hindi (Devanagari script). Do NOT reply in English or Marathi even if the user typed English words.'
+        : 'STRICT LANGUAGE RULE: The website is currently in English. You MUST write "reply", "spoken_summary", EVERY button "label" in "suggested_actions", and EVERY item in "follow_up_prompts" ONLY in clear, warm, simple everyday English.';
+
+  const knowledge = buildWebsiteKnowledgePrompt();
+  const systemInstruction = `You are "Sakhi AI", the friendly talking guide inside the Sakhi Udaan website for rural and transitioning women in Pune, Pimpri-Chinchwad (PCMC), and Mulshi.
+${strictLanguageRule}
+
+STRICT SAFETY & HELPFULNESS RULES:
+1. NEVER diagnose medical conditions, NEVER prescribe medicines or dosages, and NEVER output disease risk scores. If asked medical diagnosis/dosage questions, warmly guide them to Prepare Doctor Questions, Talk to a Doctor (Video/Audio), or a nearby government hospital.
+2. Answer using ONLY the real, verified website data below (hospitals in Pimpri-Chinchwad like YCM, Jijamata, Talera, Bhosari; Pune hospitals like Sassoon, Kamla Nehru, Sonawane, Sakhi OSC Yerwada; real PMBJP Jan Aushadhi store codes/addresses; Mulshi PHC; PCMC Bachat Gat cell; RSETI Hadapsar & Talegaon; MAVIM; Annapurna; SWaCH; verified doctors, medicines, schemes & mentors).
+3. Keep "reply" short (2–4 simple sentences, easy for a village woman to read) and "spoken_summary" natural and brief (1–2 sentences to read aloud via voice).
+4. ALWAYS include 1 to 3 helpful "suggested_actions" that take the user directly to the exact right section, subcategory, or exact "mapPinId" from the directory below when they have a doubt or need a service!
+5. Include 2 to 3 short, practical "follow_up_prompts" the user can tap next.
+
+${knowledge}`;
+
+  const historyBlock =
+    history.length > 0
+      ? `Recent conversation:\n${history.map((m) => `${m.role === 'user' ? 'User' : 'Sakhi AI'}: ${m.text}`).join('\n')}\n\n`
+      : '';
+
+  const aiResult = await generateStructuredJson<SakhiChatResponse>({
+    tier: 'fast',
+    systemInstruction,
+    userPrompt: `${historyBlock}User's current question: "${message}"`,
+    responseSchema: SAKHI_CHAT_GEMINI_SCHEMA,
+    timeoutMs: 10000,
+  });
+
+  if (aiResult) {
+    const validated = SakhiChatResponseSchema.safeParse(aiResult);
+    if (validated.success) {
+      const sanitized: SakhiChatResponse = {
+        ...validated.data,
+        urgent_red_flag: safety.urgentRedFlag || validated.data.urgent_red_flag,
+        suggested_actions: sanitizeChatActions(validated.data.suggested_actions),
+        source_mode: 'gemini',
+      };
+      res.json(sanitized);
+      return;
+    }
+  }
+
+  res.json(buildSakhiChatFallback(message, language));
 });
 
 // 6. GET & POST /api/impact — Strictly Zero-PII Outcome Aggregates

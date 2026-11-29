@@ -163,3 +163,58 @@ export const MEDICINE_LOCALIZE_GEMINI_SCHEMA = {
   },
   required: ['disclaimer', 'localizedStorageNote', 'pharmacistChecklist'],
 };
+
+export const SAKHI_CHAT_GEMINI_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    reply: { type: Type.STRING },
+    spoken_summary: { type: Type.STRING },
+    urgent_red_flag: { type: Type.BOOLEAN },
+    suggested_actions: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          label: { type: Type.STRING },
+          tab: {
+            type: Type.STRING,
+            enum: ['home', 'vault', 'ask', 'map', 'livelihood', 'partner'],
+          },
+          askSub: {
+            type: Type.STRING,
+            enum: ['prep', 'video', 'medicine'],
+          },
+          livelihoodSub: {
+            type: Type.STRING,
+            enum: ['kaam', 'schemes', 'scam', 'mentors'],
+          },
+          mapCategory: {
+            type: Type.STRING,
+            enum: [
+              'all',
+              'clinic_aam',
+              'pharmacy_generic',
+              'local_work',
+              'childcare_palna',
+              'skilling_hub',
+            ],
+          },
+          mapPinId: { type: Type.STRING },
+        },
+        required: ['label', 'tab'],
+      },
+    },
+    follow_up_prompts: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+  },
+  required: [
+    'reply',
+    'spoken_summary',
+    'urgent_red_flag',
+    'suggested_actions',
+    'follow_up_prompts',
+  ],
+};
+

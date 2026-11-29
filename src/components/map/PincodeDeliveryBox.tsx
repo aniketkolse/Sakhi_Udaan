@@ -90,6 +90,17 @@ export function PincodeDeliveryBox({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
+            onClick={() => void runCheck('411018')}
+            className="px-3 py-2 min-h-[40px] rounded-[4px] border border-forest-canopy/15 bg-canvas-ivory text-forest-canopy text-xs font-medium hover:border-forest-canopy/40 cursor-pointer"
+          >
+            {language === 'mr'
+              ? 'पिंपरी तपासा: 411018'
+              : language === 'hi'
+                ? 'पिंपरी जांचें: 411018'
+                : 'Try Pimpri: 411018'}
+          </button>
+          <button
+            type="button"
             onClick={() => void runCheck('412108')}
             className="px-3 py-2 min-h-[40px] rounded-[4px] border border-forest-canopy/15 bg-canvas-ivory text-forest-canopy text-xs font-medium hover:border-forest-canopy/40 cursor-pointer"
           >

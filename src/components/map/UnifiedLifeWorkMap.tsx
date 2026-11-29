@@ -38,10 +38,13 @@ interface UnifiedLifeWorkMapProps {
   mapsQuotaExceeded: boolean;
   selectedCategory: MapCategoryFilter;
   onChangeCategory: (category: MapCategoryFilter) => void;
+  selectedPinIdFromNav?: string;
   defaultPincode?: string;
   onLogReferralCompleted: (pin: VerifiedMapPin, barrier: BarrierReducedType) => void;
   onLogServiceAccessed: (category: string) => void;
 }
+
+type AreaFilter = 'all' | 'pcmc' | 'pune' | 'rural';
 
 const LAYER_ICONS: Record<MapLayerCategory, typeof Building2> = {
   clinic_aam: Building2,
@@ -59,7 +62,7 @@ const ALL_LAYERS: MapLayerCategory[] = [
   'skilling_hub',
 ];
 
-const DEFAULT_CENTER = { lat: 18.518, lng: 73.715 };
+const DEFAULT_CENTER = { lat: 18.568, lng: 73.79 };
 
 // Light Green for unselected nearby pins, Dark Green for the selected pin
 const PIN_LIGHT_BG = '#86efac';
@@ -90,6 +93,7 @@ export function UnifiedLifeWorkMap({
   mapsQuotaExceeded,
   selectedCategory,
   onChangeCategory,
+  selectedPinIdFromNav,
   defaultPincode,
   onLogReferralCompleted,
   onLogServiceAccessed,
@@ -99,22 +103,44 @@ export function UnifiedLifeWorkMap({
   const costLabels = COST_TIER_LABELS[language];
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [areaFilter, setAreaFilter] = useState<AreaFilter>('all');
   const [selectedPinId, setSelectedPinId] = useState<string>(
-    pins.find((p) => p.layer === 'local_work')?.id || pins[0]?.id || ''
+    selectedPinIdFromNav ||
+      pins.find((p) => p.id === 'pcmc-ycm-hospital-pimpri')?.id ||
+      pins[0]?.id ||
+      ''
   );
   const [preferListView, setPreferListView] = useState(false);
+
+  useEffect(() => {
+    if (selectedPinIdFromNav) {
+      setSelectedPinId(selectedPinIdFromNav);
+      setAreaFilter('all');
+      setSearchQuery('');
+    }
+  }, [selectedPinIdFromNav]);
 
   const localizedPins = useMemo(
     () => pins.map((pin) => localizePin(pin, language)),
     [pins, language]
   );
 
+  const matchesArea = (rawDistrict: string, area: AreaFilter) => {
+    if (area === 'all') return true;
+    const d = rawDistrict.toLowerCase();
+    if (area === 'pcmc') return d.includes('pimpri') || d.includes('pcmc');
+    if (area === 'pune') return d.includes('pune city');
+    if (area === 'rural') return d.includes('mulshi') || d.includes('rural');
+    return true;
+  };
+
   const filteredPins = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return localizedPins.filter((pin, idx) => {
-      if (selectedCategory !== 'all' && pin.layer !== selectedCategory) return false;
-      if (!q) return true;
       const rawPin = pins[idx];
+      if (selectedCategory !== 'all' && pin.layer !== selectedCategory) return false;
+      if (rawPin && !matchesArea(rawPin.district, areaFilter)) return false;
+      if (!q) return true;
       return (
         pin.name.toLowerCase().includes(q) ||
         pin.district.toLowerCase().includes(q) ||
@@ -122,11 +148,13 @@ export function UnifiedLifeWorkMap({
         pin.subCategory.toLowerCase().includes(q) ||
         pin.address.toLowerCase().includes(q) ||
         (rawPin
-          ? rawPin.name.toLowerCase().includes(q) || rawPin.district.toLowerCase().includes(q)
+          ? rawPin.name.toLowerCase().includes(q) ||
+            rawPin.district.toLowerCase().includes(q) ||
+            rawPin.address.toLowerCase().includes(q)
           : false)
       );
     });
-  }, [localizedPins, pins, selectedCategory, searchQuery]);
+  }, [localizedPins, pins, selectedCategory, areaFilter, searchQuery]);
 
   const selectedPin = useMemo(
     () => filteredPins.find((p) => p.id === selectedPinId) || filteredPins[0] || null,
@@ -139,10 +167,10 @@ export function UnifiedLifeWorkMap({
   const svgBounds = useMemo(() => {
     const lats = filteredPins.map((p) => p.lat);
     const lngs = filteredPins.map((p) => p.lng);
-    const minLat = Math.min(...lats, 18.495);
-    const maxLat = Math.max(...lats, 18.565);
+    const minLat = Math.min(...lats, 18.485);
+    const maxLat = Math.max(...lats, 18.735);
     const minLng = Math.min(...lngs, 73.6);
-    const maxLng = Math.max(...lngs, 73.88);
+    const maxLng = Math.max(...lngs, 73.94);
     return { minLat, maxLat, minLng, maxLng };
   }, [filteredPins]);
 
@@ -195,6 +223,35 @@ export function UnifiedLifeWorkMap({
 
         {/* Simple Single-Tap Category Tabs + Search */}
         <div className="space-y-3">
+          {/* Simple 1-Tap Area Filter: All | Pimpri-Chinchwad | Pune City | Mulshi / Rural */}
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: 'all', label: t.mapAreaAll },
+                { id: 'pcmc', label: t.mapAreaPcmc },
+                { id: 'pune', label: t.mapAreaPune },
+                { id: 'rural', label: t.mapAreaRural },
+              ] as Array<{ id: AreaFilter; label: string }>
+            ).map((area) => {
+              const isSelected = areaFilter === area.id;
+              return (
+                <button
+                  key={area.id}
+                  type="button"
+                  onClick={() => setAreaFilter(area.id)}
+                  aria-pressed={isSelected}
+                  className={`px-3 py-1.5 min-h-[38px] rounded-[4px] text-xs font-medium border transition-calm cursor-pointer ${
+                    isSelected
+                      ? 'bg-jade-fill text-paper-white border-jade-fill'
+                      : 'bg-paper-white text-moss-ink border-forest-canopy/15 hover:border-forest-canopy/40'
+                  }`}
+                >
+                  {area.label}
+                </button>
+              );
+            })}
+          </div>
+
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -345,26 +402,26 @@ export function UnifiedLifeWorkMap({
                       strokeDasharray="6 6"
                       opacity="0.55"
                     />
-                    <text x="42" y="316" fontSize="11" fill="#5f6663">
+                    <text x="36" y="316" fontSize="11" fill="#5f6663">
                       {language === 'mr'
-                        ? 'पौड / मुळशी (412108)'
+                        ? 'मुळशी / पौड (412108)'
                         : language === 'hi'
-                          ? 'पौड / मुलशी (412108)'
-                          : 'Paud / Mulshi (412108)'}
+                          ? 'मुलशी / पौड (412108)'
+                          : 'Mulshi / Paud (412108)'}
                     </text>
-                    <text x="240" y="316" fontSize="11" fill="#5f6663">
+                    <text x="235" y="316" fontSize="11" fill="#5f6663">
                       {language === 'mr'
-                        ? 'पिरंगुट / भुगाव (412115)'
+                        ? 'पिंपरी-चिंचवड / भोसरी (411018)'
                         : language === 'hi'
-                          ? 'पिरंगुट / भुगाव (412115)'
-                          : 'Pirangut / Bhugaon (412115)'}
+                          ? 'पिंपरी-चिंचवड / भोसरी (411018)'
+                          : 'Pimpri-Chinchwad / Bhosari (411018)'}
                     </text>
-                    <text x="495" y="316" fontSize="11" fill="#5f6663">
+                    <text x="480" y="316" fontSize="11" fill="#5f6663">
                       {language === 'mr'
-                        ? 'कोथरूड / पुणे (411038)'
+                        ? 'पुणे शहर / कोथरूड (411001)'
                         : language === 'hi'
-                          ? 'कोथरूड / पुणे (411038)'
-                          : 'Kothrud / Pune (411038)'}
+                          ? 'पुणे शहर / कोथरूड (411001)'
+                          : 'Pune City / Kothrud (411001)'}
                     </text>
 
                     {filteredPins.map((pin) => {
