@@ -35,6 +35,7 @@ import {
   SAKHI_CHAT_GEMINI_SCHEMA,
   SCAM_SHIELD_GEMINI_SCHEMA,
   generateStructuredJson,
+  synthesizeSpeechWithGemini,
   transcribeAudioWithGemini,
 } from '../services/geminiClient';
 import { evaluateHealthQuerySafety, evaluateScamHeuristics } from '../services/safetyGuardrail';
@@ -567,13 +568,45 @@ router.post('/transcribe', async (req, res) => {
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Transcription failed.';
     if (message === 'GEMINI_API_KEY_MISSING') {
-      res.status(503).json({
+      // Never return 502/503 here — reverse proxies intercept 502/503 with HTML error pages
+      res.status(500).json({
         error: 'Gemini API key is not configured on the server. Please check Settings > Secrets.',
       });
       return;
     }
     console.warn('[SakhiUdaan Transcribe error]:', message);
-    res.status(502).json({ error: 'Could not transcribe audio. Please try speaking again.' });
+    // Use 422 (never 502/503) so the reverse proxy passes our JSON response untouched
+    res.status(422).json({
+      error: 'Could not hear clear speech in that recording. Please speak closer to the mic and try again.',
+      detail: message.slice(0, 220),
+    });
+  }
+});
+
+// 5b-2. POST /api/tts — Natural Speech Generation using gemini-3.8-flash-lite-tts
+const TtsRequestSchema = z.object({
+  text: z.string().trim().min(1).max(600),
+  language: z.enum(['en', 'mr', 'hi']).default('en'),
+});
+
+router.post('/tts', async (req, res) => {
+  const parsed = TtsRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please provide short text (1–600 chars) to speak.' });
+    return;
+  }
+
+  try {
+    const result = await synthesizeSpeechWithGemini(parsed.data);
+    res.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'TTS failed.';
+    if (message === 'GEMINI_API_KEY_MISSING') {
+      res.status(500).json({ error: 'Gemini API key is not configured on the server.' });
+      return;
+    }
+    console.warn('[SakhiUdaan TTS error]:', message);
+    res.status(422).json({ error: 'Could not generate speech audio.' });
   }
 });
 
@@ -581,7 +614,7 @@ router.post('/transcribe', async (req, res) => {
 router.post('/sakhi-chat', async (req, res) => {
   const parsed = SakhiChatRequestSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Please ask a short question (1–800 characters).' });
+    res.status(400).json({ error: 'Please ask a question (1–2500 characters).' });
     return;
   }
 

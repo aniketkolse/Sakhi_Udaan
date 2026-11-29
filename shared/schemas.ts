@@ -116,14 +116,14 @@ export const SakhiChatNavActionSchema = z.object({
 });
 
 export const SakhiChatRequestSchema = z.object({
-  message: z.string().trim().min(1).max(800),
+  message: z.string().trim().min(1).max(2500),
   language: LanguageSchema,
   activeTab: z.enum(['home', 'vault', 'ask', 'chat', 'map', 'livelihood', 'partner']).optional().default('chat'),
   history: z
     .array(
       z.object({
         role: z.enum(['user', 'assistant']),
-        text: z.string().trim().min(1).max(600),
+        text: z.string().trim().min(1).max(1500),
       })
     )
     .max(10)

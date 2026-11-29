@@ -220,6 +220,13 @@ export function SakhiAiPanel({
     const trimmed = raw.trim();
     if (!trimmed || isLoading) return;
 
+    if (recorderRef.current) {
+      recorderRef.current.cancel();
+      recorderRef.current = null;
+      setIsRecording(false);
+      setAudioLevel(0);
+    }
+
     stopSpeaking();
     setSpeakingId(null);
     setNotice(null);

@@ -145,6 +145,19 @@ export async function generateStructuredJson<T>(options: {
   }
 }
 
+function cleanTranscriptOutput(raw: string): string {
+  const cleaned = raw
+    .replace(/^["'`]+|["'`]+$/g, '')
+    .replace(/\[(?:silence|inaudible|no speech|background noise|music|blank_audio)\]/gi, '')
+    .replace(/\((?:silence|inaudible|no speech|background noise|music)\)/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (/^(none|nothing|empty|no speech|silence|\.+|-+)$/i.test(cleaned)) {
+    return '';
+  }
+  return cleaned;
+}
+
 export async function transcribeAudioWithGemini(options: {
   base64Audio: string;
   mimeType: string;
@@ -177,21 +190,25 @@ export async function transcribeAudioWithGemini(options: {
     ],
   };
 
-  let primaryError: unknown = null;
+  const errors: string[] = [];
+
+  // Pass 1: Dedicated speech transcription model (v1beta).
+  // If it succeeds cleanly (including returning "" for silence), trust it immediately
+  // so general LLMs never hallucinate speech out of background noise!
   try {
     const response = await betaClient.models.generateContent({
       model: TRANSCRIBE_MODEL,
       contents,
     });
-    const transcript = (response.text ?? '').trim();
-    if (transcript.length > 0) {
-      return { transcript, model: TRANSCRIBE_MODEL };
-    }
+    const transcript = cleanTranscriptOutput(response.text ?? '');
+    return { transcript, model: TRANSCRIBE_MODEL };
   } catch (err) {
-    primaryError = err;
+    const msg = err instanceof Error ? err.message : String(err);
+    errors.push(`${TRANSCRIBE_MODEL}: ${msg}`);
+    console.warn(`[SakhiUdaan Transcribe ${TRANSCRIBE_MODEL} error]:`, msg);
   }
 
-  // Secondary pass via multimodal gemini-4-hydrogen (excellent for Marathi, Hindi & Indian English speech)
+  // Pass 2 (error-only fallback): Multimodal gemini-4-hydrogen if dedicated transcribe model errored
   try {
     const fallbackResponse = await defaultClient.models.generateContent({
       model: GENERAL_MODEL,
@@ -200,11 +217,68 @@ export async function transcribeAudioWithGemini(options: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       },
     });
-    const transcript = (fallbackResponse.text ?? '').trim();
+    const transcript = cleanTranscriptOutput(fallbackResponse.text ?? '');
     return { transcript, model: GENERAL_MODEL };
   } catch (fallbackErr) {
-    throw primaryError || fallbackErr;
+    const msg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
+    errors.push(`${GENERAL_MODEL}: ${msg}`);
+    console.warn(`[SakhiUdaan Transcribe ${GENERAL_MODEL} error]:`, msg);
+    throw new Error(errors.join(' | '));
   }
+}
+
+const TTS_MODEL = 'gemini-3.8-flash-lite-tts';
+
+export async function synthesizeSpeechWithGemini(options: {
+  text: string;
+  language: LanguageCode;
+}): Promise<{ audioBase64: string; mimeType: string; model: string }> {
+  const betaClient = getGeminiBetaClient();
+  if (!betaClient) {
+    throw new Error('GEMINI_API_KEY_MISSING');
+  }
+
+  const style =
+    options.language === 'mr'
+      ? 'Warm, calm, clear everyday Marathi female voice'
+      : options.language === 'hi'
+        ? 'Warm, calm, clear everyday Hindi female voice'
+        : 'Warm, calm, clear Indian English female voice';
+
+  const response = await betaClient.models.generateContent({
+    model: TTS_MODEL,
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          {
+            text: options.text,
+            speechMetadata: { style },
+          },
+        ],
+      },
+    ],
+    config: {
+      responseModalities: ['AUDIO'],
+      speechConfig: {
+        voiceConfig: {
+          prebuiltVoiceConfig: { voiceName: 'Kore' },
+        },
+      },
+    },
+  });
+
+  const audioBase64 =
+    response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data ?? '';
+  if (!audioBase64) {
+    throw new Error('TTS returned empty audio.');
+  }
+
+  return {
+    audioBase64,
+    mimeType: 'audio/wav',
+    model: TTS_MODEL,
+  };
 }
 
 export const DOCTOR_PREP_GEMINI_SCHEMA = {

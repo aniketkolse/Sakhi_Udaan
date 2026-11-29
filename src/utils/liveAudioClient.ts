@@ -7,12 +7,6 @@ import {
   float32ToPcm16,
 } from './pcmAudioUtils';
 
-const SPEECH_LOCALE: Record<LanguageCode, string> = {
-  en: 'en-IN',
-  mr: 'mr-IN',
-  hi: 'hi-IN',
-};
-
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
   let binary = '';
@@ -51,6 +45,132 @@ function createAudioContext(preferredRate?: number): AudioContext {
   return new AudioCtx();
 }
 
+const PCM_WORKLET_CODE = `
+class SakhiPcmCaptureProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this._buffer = [];
+    this._targetFrames = 2048;
+  }
+  process(inputs) {
+    const input = inputs[0];
+    if (input && input[0] && input[0].length > 0) {
+      const ch = input[0];
+      const copy = new Float32Array(ch.length);
+      copy.set(ch);
+      this._buffer.push(copy);
+      let total = 0;
+      for (let i = 0; i < this._buffer.length; i++) total += this._buffer[i].length;
+      if (total >= this._targetFrames) {
+        const merged = new Float32Array(total);
+        let off = 0;
+        for (let i = 0; i < this._buffer.length; i++) {
+          merged.set(this._buffer[i], off);
+          off += this._buffer[i].length;
+        }
+        this._buffer = [];
+        this.port.postMessage(merged, [merged.buffer]);
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('sakhi-pcm-capture', SakhiPcmCaptureProcessor);
+`;
+
+interface PcmCapturePipeline {
+  stop: () => void;
+}
+
+/**
+ * Attaches an AudioWorklet (modern, never drops frames or gets muted by Chrome optimizers)
+ * with an automatic ScriptProcessorNode fallback + AnalyserNode live volume meter.
+ */
+async function attachPcmCapture(
+  ctx: AudioContext,
+  stream: MediaStream,
+  onSamples: (samples: Float32Array, sampleRate: number) => void,
+  onAudioLevel?: (level: number) => void
+): Promise<PcmCapturePipeline> {
+  const source = ctx.createMediaStreamSource(stream);
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 512;
+  source.connect(analyser);
+
+  const timeData = new Float32Array(analyser.fftSize);
+  let levelTimer: number | null = null;
+  if (onAudioLevel) {
+    levelTimer = window.setInterval(() => {
+      analyser.getFloatTimeDomainData(timeData);
+      onAudioLevel(computeRmsLevel(timeData));
+    }, 80);
+  }
+
+  let workletNode: AudioWorkletNode | null = null;
+  let scriptNode: ScriptProcessorNode | null = null;
+  let silentGain: GainNode | null = null;
+  let blobUrl: string | null = null;
+
+  try {
+    if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+      const blob = new Blob([PCM_WORKLET_CODE], { type: 'application/javascript' });
+      blobUrl = URL.createObjectURL(blob);
+      await ctx.audioWorklet.addModule(blobUrl);
+      workletNode = new AudioWorkletNode(ctx, 'sakhi-pcm-capture');
+      workletNode.port.onmessage = (ev: MessageEvent<Float32Array>) => {
+        if (ev.data && ev.data.length > 0) {
+          onSamples(ev.data, ctx.sampleRate);
+        }
+      };
+      source.connect(workletNode);
+      // Connect through near-silent gain so all browsers keep the worklet clock active
+      silentGain = ctx.createGain();
+      silentGain.gain.value = 0.00001;
+      workletNode.connect(silentGain);
+      silentGain.connect(ctx.destination);
+    } else {
+      throw new Error('AudioWorklet unavailable');
+    }
+  } catch {
+    scriptNode = ctx.createScriptProcessor(4096, 1, 1);
+    silentGain = ctx.createGain();
+    silentGain.gain.value = 0.00001;
+    scriptNode.onaudioprocess = (ev) => {
+      const raw = ev.inputBuffer.getChannelData(0);
+      const copy = new Float32Array(raw.length);
+      copy.set(raw);
+      onSamples(copy, ctx.sampleRate);
+    };
+    source.connect(scriptNode);
+    scriptNode.connect(silentGain);
+    silentGain.connect(ctx.destination);
+  }
+
+  return {
+    stop: () => {
+      if (levelTimer !== null) {
+        window.clearInterval(levelTimer);
+        levelTimer = null;
+      }
+      onAudioLevel?.(0);
+      try {
+        workletNode?.port.close();
+        workletNode?.disconnect();
+        scriptNode?.disconnect();
+        silentGain?.disconnect();
+        analyser.disconnect();
+        source.disconnect();
+      } catch {
+        // ignore disconnect errors
+      }
+      if (blobUrl) {
+        URL.revokeObjectURL(blobUrl);
+        blobUrl = null;
+      }
+    },
+  };
+}
+
 export interface LiveVoiceHandlers {
   language: LanguageCode;
   onReady: () => void;
@@ -68,14 +188,12 @@ export interface LiveVoiceHandle {
 
 /**
  * Starts a real-time 2-way voice conversation over WebSocket bridged to Gemini Live API (gemini-3.8-live).
- * Always resamples hardware mic rate (44.1kHz/48kHz) -> exact 16kHz PCM16 LE and schedules 24kHz PCM output gaplessly.
  */
 export async function startGeminiLiveVoice(handlers: LiveVoiceHandlers): Promise<LiveVoiceHandle> {
   if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
     throw new Error('Microphone access is not supported in this browser.');
   }
 
-  // Create AudioContexts synchronously inside the user click gesture so they never stay suspended
   const inputCtx = createAudioContext();
   const outputCtx = createAudioContext(24000);
 
@@ -149,41 +267,25 @@ export async function startGeminiLiveVoice(handlers: LiveVoiceHandlers): Promise
     };
   };
 
-  const micSource = inputCtx.createMediaStreamSource(stream);
-  const processor = inputCtx.createScriptProcessor(4096, 1, 1);
-  // Silent sink keeps onaudioprocess ticking WITHOUT playing the user's mic through speakers
-  const muteGain = inputCtx.createGain();
-  muteGain.gain.value = 0;
-
-  processor.onaudioprocess = (event) => {
-    if (stopped) return;
-    const rawChannel = event.inputBuffer.getChannelData(0);
-    handlers.onAudioLevel?.(computeRmsLevel(rawChannel));
-
-    if (!sessionReady || ws.readyState !== WebSocket.OPEN) return;
-    const resampled16k = downsampleTo16k(rawChannel, inputCtx.sampleRate);
-    const pcm16 = float32ToPcm16(resampled16k);
-    const base64Audio = arrayBufferToBase64(pcm16.buffer as ArrayBuffer);
-    ws.send(JSON.stringify({ audio: base64Audio }));
-  };
-
-  micSource.connect(processor);
-  processor.connect(muteGain);
-  muteGain.connect(inputCtx.destination);
+  const capture = await attachPcmCapture(
+    inputCtx,
+    stream,
+    (samples, sampleRate) => {
+      if (stopped || !sessionReady || ws.readyState !== WebSocket.OPEN) return;
+      const resampled16k = downsampleTo16k(samples, sampleRate);
+      const pcm16 = float32ToPcm16(resampled16k);
+      const base64Audio = arrayBufferToBase64(pcm16.buffer as ArrayBuffer);
+      ws.send(JSON.stringify({ audio: base64Audio }));
+    },
+    handlers.onAudioLevel
+  );
 
   const cleanup = () => {
     if (stopped) return;
     stopped = true;
     sessionReady = false;
     clearPlaybackQueue();
-    handlers.onAudioLevel?.(0);
-    try {
-      processor.disconnect();
-      micSource.disconnect();
-      muteGain.disconnect();
-    } catch {
-      // ignore disconnect errors
-    }
+    capture.stop();
     stream.getTracks().forEach((track) => track.stop());
     if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
       ws.close();
@@ -251,21 +353,58 @@ export interface AudioClipRecordingOptions {
   onInterimText?: (text: string) => void;
 }
 
-interface BrowserSpeechRecLike {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  maxAlternatives: number;
-  onresult: ((ev: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
-  onerror: (() => void) | null;
-  start: () => void;
-  stop: () => void;
+async function postTranscribeAudio(
+  audioBase64: string,
+  mimeType: string,
+  language: LanguageCode,
+  signal?: AbortSignal
+): Promise<{ ok: boolean; status: number; transcript: string; error?: string; isHtml?: boolean }> {
+  const res = await fetch('/api/transcribe', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ audioBase64, mimeType, language }),
+    signal,
+  });
+
+  const rawText = await res.text();
+  let data: { transcript?: string; error?: string } = {};
+  try {
+    data = rawText ? (JSON.parse(rawText) as { transcript?: string; error?: string }) : {};
+  } catch {
+    return {
+      ok: false,
+      status: res.status,
+      transcript: '',
+      isHtml: true,
+      error: `Voice service returned HTTP ${res.status}. Please tap the mic and try again.`,
+    };
+  }
+
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status,
+      transcript: '',
+      error: data.error || `Transcription failed (HTTP ${res.status}).`,
+    };
+  }
+
+  return {
+    ok: true,
+    status: res.status,
+    transcript: (data.transcript || '').trim(),
+  };
 }
 
 /**
- * Records clean 16kHz mono WAV PCM audio from the microphone and transcribes via Gemini
- * (/api/transcribe -> gemini-3.5-transcribe + gemini-4-hydrogen backup), while also running
- * browser SpeechRecognition (en-IN / mr-IN / hi-IN) in parallel for instant live captions & fallback.
+ * Triple-resilient voice dictation with ZERO mic contention:
+ * 1. Streams real-time 16kHz PCM to /api/live-transcribe (gemini-3.5-transcribe-live) so spoken
+ *    English, Marathi, or Hindi words type down live into the input box as you speak.
+ * 2. If WebSockets are unavailable/blocked behind a proxy or iframe, automatically activates an
+ *    HTTPS chunked live-typing loop over /api/transcribe so words STILL type live as you speak.
+ * 3. Simultaneously captures clean 16kHz PCM WAV + MediaRecorder audio on the exact same MediaStream,
+ *    flushing MediaRecorder BEFORE stopping mic tracks and retrying across WAV/WebM if needed.
  */
 export async function startAudioClipRecording(
   options: AudioClipRecordingOptions
@@ -274,7 +413,6 @@ export async function startAudioClipRecording(
     throw new Error('Microphone recording is not supported in this browser.');
   }
 
-  // Create AudioContext synchronously inside click handler
   const recordCtx = createAudioContext();
 
   let stream: MediaStream;
@@ -296,142 +434,307 @@ export async function startAudioClipRecording(
     await recordCtx.resume();
   }
 
-  const capturedChunks16k: Float32Array[] = [];
-  let peakLevel = 0;
-  let browserTranscript = '';
-  let stopped = false;
+  // 1. Live streaming transcription WebSocket (types words live as you speak!)
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const wsUrl = `${protocol}//${window.location.host}/api/live-transcribe?lang=${options.language}`;
+  let liveWs: WebSocket | null = null;
+  let liveReady = false;
+  let wsFailed = false;
+  const pendingLiveChunks: string[] = [];
+  const committedParts: string[] = [];
+  let currentInterim = '';
+  let httpLiveTranscript = '';
+  let httpLiveSampleCount = 0;
 
-  const micSource = recordCtx.createMediaStreamSource(stream);
-  const processor = recordCtx.createScriptProcessor(4096, 1, 1);
-  const muteGain = recordCtx.createGain();
-  muteGain.gain.value = 0;
-
-  processor.onaudioprocess = (event) => {
-    if (stopped) return;
-    const raw = event.inputBuffer.getChannelData(0);
-    const level = computeRmsLevel(raw);
-    if (level > peakLevel) peakLevel = level;
-    options.onAudioLevel?.(level);
-
-    // Copy + downsample to exact 16kHz mono
-    const copy = new Float32Array(raw.length);
-    copy.set(raw);
-    capturedChunks16k.push(downsampleTo16k(copy, recordCtx.sampleRate));
+  const buildLiveText = () => {
+    const wsJoined = [...committedParts, currentInterim]
+      .filter(Boolean)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return wsJoined || httpLiveTranscript;
   };
 
-  micSource.connect(processor);
-  processor.connect(muteGain);
-  muteGain.connect(recordCtx.destination);
-
-  // Optional parallel browser SpeechRecognition for instant live captions (EN / MR / HI) + resilience
-  let speechRec: BrowserSpeechRecLike | null = null;
   try {
-    const win = window as unknown as {
-      SpeechRecognition?: new () => BrowserSpeechRecLike;
-      webkitSpeechRecognition?: new () => BrowserSpeechRecLike;
+    liveWs = new WebSocket(wsUrl);
+    liveWs.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(String(event.data)) as { type?: string; text?: string };
+        if (msg.type === 'ready') {
+          liveReady = true;
+          while (pendingLiveChunks.length > 0 && liveWs && liveWs.readyState === WebSocket.OPEN) {
+            const chunk = pendingLiveChunks.shift();
+            if (chunk) {
+              liveWs.send(JSON.stringify({ audio: chunk }));
+            }
+          }
+        } else if (msg.type === 'interim' && typeof msg.text === 'string') {
+          currentInterim = msg.text.trim();
+          const combined = buildLiveText();
+          if (combined) options.onInterimText?.(combined);
+        } else if (msg.type === 'final' && typeof msg.text === 'string') {
+          const piece = msg.text.trim();
+          if (piece) committedParts.push(piece);
+          currentInterim = '';
+          const combined = buildLiveText();
+          if (combined) options.onInterimText?.(combined);
+        } else if (msg.type === 'error') {
+          wsFailed = true;
+        }
+      } catch {
+        // ignore malformed frames
+      }
     };
-    const Ctor = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (Ctor) {
-      speechRec = new Ctor();
-      speechRec.lang = SPEECH_LOCALE[options.language];
-      speechRec.interimResults = true;
-      speechRec.continuous = true;
-      speechRec.maxAlternatives = 1;
-      speechRec.onresult = (ev) => {
-        const parts: string[] = [];
-        for (let i = 0; i < ev.results.length; i += 1) {
-          const txt = ev.results[i]?.[0]?.transcript;
-          if (txt) parts.push(txt);
-        }
-        const combined = parts.join(' ').trim();
-        if (combined) {
-          browserTranscript = combined;
-          options.onInterimText?.(combined);
-        }
-      };
-      speechRec.onerror = () => {
-        // Ignore browser speech errors; Gemini WAV transcription remains primary
-      };
-      speechRec.start();
-    }
+    liveWs.onerror = () => {
+      wsFailed = true;
+    };
+    liveWs.onclose = () => {
+      if (!liveReady) {
+        wsFailed = true;
+      }
+    };
   } catch {
-    speechRec = null;
+    wsFailed = true;
+    liveWs = null;
   }
 
-  const teardownMic = () => {
+  // 2. Native MediaRecorder on the SAME stream
+  let mediaRecorder: MediaRecorder | null = null;
+  let recordedMime = 'audio/webm';
+  const mediaChunks: Blob[] = [];
+  if (typeof MediaRecorder !== 'undefined') {
+    const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+    const supported = preferredTypes.find((t) => MediaRecorder.isTypeSupported(t));
+    try {
+      mediaRecorder = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
+      recordedMime = mediaRecorder.mimeType || supported || 'audio/webm';
+      mediaRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          mediaChunks.push(ev.data);
+        }
+      };
+      mediaRecorder.start(250);
+    } catch {
+      mediaRecorder = null;
+    }
+  }
+
+  // 3. Modern AudioWorklet capture for 16kHz live streaming + WAV buffer + AnalyserNode meter
+  const capturedChunks16k: Float32Array[] = [];
+  let totalSamples16k = 0;
+  let stopped = false;
+
+  const capture = await attachPcmCapture(
+    recordCtx,
+    stream,
+    (samples, sampleRate) => {
+      if (stopped) return;
+      const resampled16k = downsampleTo16k(samples, sampleRate);
+      capturedChunks16k.push(resampled16k);
+      totalSamples16k += resampled16k.length;
+
+      if (!wsFailed && liveWs) {
+        const pcm16 = float32ToPcm16(resampled16k);
+        const base64Audio = arrayBufferToBase64(pcm16.buffer as ArrayBuffer);
+        if (liveReady && liveWs.readyState === WebSocket.OPEN) {
+          liveWs.send(JSON.stringify({ audio: base64Audio }));
+        } else if (pendingLiveChunks.length < 40) {
+          pendingLiveChunks.push(base64Audio);
+        }
+      }
+    },
+    options.onAudioLevel
+  );
+
+  // 4. Automatic HTTPS Chunked Live-Typing Fallback:
+  // If WebSocket did not reach 'ready' (e.g. proxy/iframe blocked wss://), periodically
+  // transcribe the growing 16kHz WAV over plain HTTPS so words STILL appear live in the box!
+  let httpPreviewInFlight = false;
+  let httpPreviewAbort: AbortController | null = null;
+  let lastPreviewedSamples = 0;
+
+  const httpPreviewTimer = window.setInterval(() => {
+    if (stopped || liveReady || httpPreviewInFlight) return;
+    // Wait until either WebSocket clearly failed or ~1.2s of audio has been captured without WS ready
+    if (!wsFailed && totalSamples16k < 19200) return;
+    // Require at least ~0.8s of new audio since the previous live preview request
+    if (totalSamples16k - lastPreviewedSamples < 12800) return;
+
+    const snapshotChunks = capturedChunks16k.slice();
+    const snapshotCount = totalSamples16k;
+    if (snapshotChunks.length === 0) return;
+
+    httpPreviewInFlight = true;
+    lastPreviewedSamples = snapshotCount;
+    httpPreviewAbort = new AbortController();
+
+    const merged = concatFloat32Arrays(snapshotChunks);
+    // Keep preview payload fast (cap at most recent 20 seconds of 16kHz audio)
+    const slice = merged.length > 320000 ? merged.subarray(merged.length - 320000) : merged;
+    const wavBuf = encodePcm16Wav(slice, 16000);
+    const wavB64 = arrayBufferToBase64(wavBuf);
+
+    void postTranscribeAudio(wavB64, 'audio/wav', options.language, httpPreviewAbort.signal)
+      .then((res) => {
+        if (stopped || liveReady) return;
+        if (res.ok && res.transcript) {
+          httpLiveTranscript = res.transcript;
+          httpLiveSampleCount = snapshotCount;
+          options.onInterimText?.(res.transcript);
+        }
+      })
+      .catch(() => {
+        // Ignore aborted or transient preview polls; final Stop & Send handles full clip
+      })
+      .finally(() => {
+        httpPreviewInFlight = false;
+      });
+  }, 1600);
+
+  const stopMediaRecorderSafely = (): Promise<Blob | null> =>
+    new Promise((resolve) => {
+      if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+        resolve(mediaChunks.length > 0 ? new Blob(mediaChunks, { type: recordedMime }) : null);
+        return;
+      }
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        resolve(mediaChunks.length > 0 ? new Blob(mediaChunks, { type: recordedMime }) : null);
+      };
+      const safetyTimer = window.setTimeout(finish, 1200);
+      mediaRecorder.onstop = () => {
+        window.clearTimeout(safetyTimer);
+        finish();
+      };
+      try {
+        mediaRecorder.stop();
+      } catch {
+        window.clearTimeout(safetyTimer);
+        finish();
+      }
+    });
+
+  const teardownHardware = () => {
     if (stopped) return;
     stopped = true;
-    options.onAudioLevel?.(0);
-    try {
-      speechRec?.stop();
-    } catch {
-      // ignore
-    }
-    try {
-      processor.disconnect();
-      micSource.disconnect();
-      muteGain.disconnect();
-    } catch {
-      // ignore
-    }
+    window.clearInterval(httpPreviewTimer);
+    httpPreviewAbort?.abort();
+    httpPreviewAbort = null;
+    capture.stop();
     stream.getTracks().forEach((track) => track.stop());
     void recordCtx.close().catch(() => {});
   };
 
   return {
     cancel: () => {
-      teardownMic();
+      try {
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+          mediaRecorder.stop();
+        }
+      } catch {
+        // ignore
+      }
+      teardownHardware();
+      if (liveWs && (liveWs.readyState === WebSocket.OPEN || liveWs.readyState === WebSocket.CONNECTING)) {
+        liveWs.close();
+      }
     },
     stopAndTranscribe: async (): Promise<string> => {
-      teardownMic();
-      const merged16k = concatFloat32Arrays(capturedChunks16k);
+      window.clearInterval(httpPreviewTimer);
+      httpPreviewAbort?.abort();
+      httpPreviewAbort = null;
 
-      // If audio is extremely short (<0.2s) and browser heard nothing, return empty
-      if (merged16k.length < 3200 && !browserTranscript) {
-        return '';
-      }
-
-      // If mic captured pure digital silence and browser heard nothing, return empty early
-      if (peakLevel < 0.015 && !browserTranscript) {
-        return '';
-      }
-
-      try {
-        const wavBuffer = encodePcm16Wav(merged16k, 16000);
-        const audioBase64 = arrayBufferToBase64(wavBuffer);
-
-        const res = await fetch('/api/transcribe', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            audioBase64,
-            mimeType: 'audio/wav',
-            language: options.language,
-          }),
-        });
-
-        const rawText = await res.text();
-        let data: { transcript?: string; error?: string } = {};
+      // Flush final live stream turn cleanly before closing socket
+      if (liveWs && liveWs.readyState === WebSocket.OPEN) {
         try {
-          data = rawText ? (JSON.parse(rawText) as { transcript?: string; error?: string }) : {};
+          liveWs.send(JSON.stringify({ audioStreamEnd: true }));
         } catch {
-          if (browserTranscript) return browserTranscript;
-          throw new Error('Voice service was briefly busy. Please tap the mic and try again.');
+          // ignore
         }
-
-        if (!res.ok) {
-          if (browserTranscript) return browserTranscript;
-          throw new Error(data.error || 'Transcription failed.');
-        }
-
-        const serverTranscript = (data.transcript || '').trim();
-        return serverTranscript || browserTranscript;
-      } catch (err) {
-        if (browserTranscript) {
-          return browserTranscript;
-        }
-        throw err instanceof Error ? err : new Error('Transcription failed.');
       }
+
+      // CRITICAL: Await MediaRecorder.onstop BEFORE stopping MediaStream tracks
+      // so the final Opus/WebM cluster is flushed cleanly and never truncated!
+      const mediaBlob = await stopMediaRecorderSafely();
+      const finalSampleCount = totalSamples16k;
+      teardownHardware();
+
+      if (liveReady && liveWs) {
+        await new Promise((r) => window.setTimeout(r, 350));
+      }
+      if (liveWs && (liveWs.readyState === WebSocket.OPEN || liveWs.readyState === WebSocket.CONNECTING)) {
+        liveWs.close();
+      }
+
+      // If WebSocket live transcription already captured speech, return immediately
+      const wsJoined = [...committedParts, currentInterim]
+        .filter(Boolean)
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (wsJoined.length > 0) {
+        return wsJoined;
+      }
+
+      // Build both clean 16kHz PCM WAV (universally decoded, zero container corruption)
+      // and MediaRecorder WebM/MP4 blob so we can retry seamlessly if one fails.
+      const candidates: Array<{ base64: string; mime: string }> = [];
+
+      if (capturedChunks16k.length > 0 && finalSampleCount > 1600) {
+        const merged16k = concatFloat32Arrays(capturedChunks16k);
+        // Cap at 45 seconds of 16kHz WAV (~1.44MB) to stay super fast on village mobile data
+        const trimmed16k = merged16k.length > 720000 ? merged16k.subarray(merged16k.length - 720000) : merged16k;
+        const wavBuffer = encodePcm16Wav(trimmed16k, 16000);
+        candidates.push({
+          base64: arrayBufferToBase64(wavBuffer),
+          mime: 'audio/wav',
+        });
+      }
+
+      if (mediaBlob && mediaBlob.size > 300) {
+        const buf = await mediaBlob.arrayBuffer();
+        candidates.push({
+          base64: arrayBufferToBase64(buf),
+          mime: recordedMime || 'audio/webm',
+        });
+      }
+
+      if (candidates.length === 0) {
+        return httpLiveTranscript;
+      }
+
+      // If HTTPS live preview already transcribed almost the whole clip (<0.5s left), keep it as fallback
+      const hasFreshHttpPreview =
+        httpLiveTranscript.length > 0 && finalSampleCount - httpLiveSampleCount < 8000;
+      if (hasFreshHttpPreview) {
+        return httpLiveTranscript;
+      }
+
+      let lastError: string | null = null;
+      for (const candidate of candidates) {
+        let result = await postTranscribeAudio(candidate.base64, candidate.mime, options.language);
+        // If a proxy warmup/HTML page happened transiently, retry once after 700ms
+        if (!result.ok && result.isHtml) {
+          await new Promise((r) => window.setTimeout(r, 700));
+          result = await postTranscribeAudio(candidate.base64, candidate.mime, options.language);
+        }
+        if (result.ok) {
+          if (result.transcript) return result.transcript;
+          // Clean empty response -> try secondary candidate if available, else return empty
+          continue;
+        }
+        lastError = result.error || 'Could not transcribe voice clip.';
+      }
+
+      if (httpLiveTranscript) {
+        return httpLiveTranscript;
+      }
+      if (lastError) {
+        throw new Error(lastError);
+      }
+      return '';
     },
   };
 }
