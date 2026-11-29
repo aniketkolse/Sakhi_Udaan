@@ -36,13 +36,19 @@ import {
   SAKHI_CHAT_GEMINI_SCHEMA,
   SCAM_SHIELD_GEMINI_SCHEMA,
   generateStructuredJson,
+  getGeminiClient,
   synthesizeSpeechWithGemini,
   transcribeAudioWithGemini,
 } from '../services/geminiClient';
 import {
   isElevenLabsConfigured,
   synthesizeSpeechWithElevenLabs,
+  transcribeWithElevenLabs,
 } from '../services/elevenLabsClient';
+import {
+  generateJsonWithTokenHarbor,
+  isTokenHarborConfigured,
+} from '../services/tokenHarborClient';
 import { evaluateHealthQuerySafety, evaluateScamHeuristics } from '../services/safetyGuardrail';
 import {
   buildSakhiChatFallback,
@@ -52,6 +58,26 @@ import {
 import { evaluatePincodeDelivery } from './pincodeLogic';
 
 const router = Router();
+
+// Strict JSON contract for Token Harbor (OpenAI-style JSON mode) so the chat
+// brain returns exactly the fields SakhiChatResponseSchema validates.
+const SAKHI_CHAT_JSON_CONTRACT = `{
+  "reply": "string — 2-3 short spoken-friendly sentences, under 60 words, in the website language",
+  "spoken_summary": "string — 1-2 natural sentences for text-to-speech",
+  "urgent_red_flag": false,
+  "response_mode": "standard_care_prep | emotional_support | crisis_intervention",
+  "suggested_actions": [
+    {
+      "label": "short 2-5 word button label",
+      "tab": "home | vault | ask | map | livelihood | partner",
+      "askSub": "prep | video | medicine (optional)",
+      "livelihoodSub": "kaam | schemes | scam | mentors (optional)",
+      "mapCategory": "all | clinic_aam | pharmacy_generic | local_work | childcare_palna | skilling_hub (optional)",
+      "mapPinId": "verified pin id (optional)"
+    }
+  ],
+  "follow_up_prompts": ["short follow-up under 7 words"]
+}`;
 
 // Strictly Zero-PII in-memory mirror of aggregate outcomes (synced with Firestore on client)
 const impactAggregates: ImpactAggregates = {
@@ -615,8 +641,25 @@ router.post('/transcribe', async (req, res) => {
     return;
   }
 
+  const normalizedMime = parsed.data.mimeType.split(';')[0].trim().toLowerCase();
+
+  // Primary server-side STT: ElevenLabs Scribe (works with only ELEVENLABS_API_KEY).
+  if (isElevenLabsConfigured()) {
+    try {
+      const { transcript, model } = await transcribeWithElevenLabs({
+        base64Audio: parsed.data.audioBase64,
+        mimeType: normalizedMime,
+        language: parsed.data.language,
+      });
+      res.json({ transcript, model });
+      return;
+    } catch (elevenErr) {
+      const msg = elevenErr instanceof Error ? elevenErr.message : 'ElevenLabs STT failed.';
+      console.warn('[SakhiUdaan Transcribe ElevenLabs fallback -> Gemini]:', msg);
+    }
+  }
+
   try {
-    const normalizedMime = parsed.data.mimeType.split(';')[0].trim().toLowerCase();
     const { transcript, model } = await transcribeAudioWithGemini({
       base64Audio: parsed.data.audioBase64,
       mimeType: normalizedMime,
@@ -650,7 +693,12 @@ const TtsRequestSchema = z.object({
 router.get('/voice-status', (_req, res) => {
   res.json({
     elevenLabsConfigured: isElevenLabsConfigured(),
+    tokenHarborConfigured: isTokenHarborConfigured(),
     ttsAvailable: true,
+    // Two-way live voice uses the Gemini Live socket, so it needs GEMINI_API_KEY.
+    liveVoiceConfigured: getGeminiClient() !== null,
+    sttProvider: isElevenLabsConfigured() ? 'elevenlabs_scribe' : 'gemini',
+    chatBrain: isTokenHarborConfigured() ? 'tokenharbor' : 'gemini',
   });
 });
 
@@ -738,16 +786,31 @@ ${knowledge}`;
       ? history.slice(0, -1).slice(-8)
       : history.slice(-8);
 
-  let aiResult = await generateStructuredJson<Record<string, unknown>>({
-    tier: 'reasoning',
-    systemInstruction,
-    history: priorHistory,
-    userPrompt: message,
-    responseSchema: SAKHI_CHAT_GEMINI_SCHEMA,
-    timeoutMs: 22000,
-  });
+  // Primary chat brain: Token Harbor (OpenAI-compatible universal gateway).
+  let aiSource: 'tokenharbor' | 'gemini' = 'gemini';
+  let aiResult: Record<string, unknown> | null = null;
+  if (isTokenHarborConfigured()) {
+    aiResult = await generateJsonWithTokenHarbor<Record<string, unknown>>({
+      systemInstruction,
+      userPrompt: message,
+      history: priorHistory,
+      jsonContract: SAKHI_CHAT_JSON_CONTRACT,
+      timeoutMs: 22000,
+    });
+    if (aiResult) aiSource = 'tokenharbor';
+  }
 
-  // If gemini-4-hydrogen was slow or rate-limited, try fast gemini-3.1-flash-lite before static fallback
+  // Secondary brain: Gemini reasoning -> fast (only if Token Harbor unavailable/failed)
+  if (!aiResult) {
+    aiResult = await generateStructuredJson<Record<string, unknown>>({
+      tier: 'reasoning',
+      systemInstruction,
+      history: priorHistory,
+      userPrompt: message,
+      responseSchema: SAKHI_CHAT_GEMINI_SCHEMA,
+      timeoutMs: 22000,
+    });
+  }
   if (!aiResult) {
     aiResult = await generateStructuredJson<Record<string, unknown>>({
       tier: 'fast',
@@ -814,7 +877,7 @@ ${knowledge}`;
           validated.data.urgent_red_flag,
         suggested_actions: sanitizeChatActions(validated.data.suggested_actions).slice(0, 2),
         follow_up_prompts: validated.data.follow_up_prompts.slice(0, 2),
-        source_mode: 'gemini',
+        source_mode: aiSource,
       };
       res.json(sanitized);
       return;

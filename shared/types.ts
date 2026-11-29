@@ -369,6 +369,6 @@ export interface SakhiChatResponse {
   response_mode?: AskResponseMode;
   suggested_actions: SakhiChatNavAction[];
   follow_up_prompts: string[];
-  source_mode?: 'gemini' | 'fallback';
+  source_mode?: 'gemini' | 'tokenharbor' | 'fallback';
 }
 
