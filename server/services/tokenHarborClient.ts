@@ -68,6 +68,12 @@ export async function generateJsonWithTokenHarbor<T>(options: {
   userPrompt: string;
   history?: TokenHarborTurn[];
   jsonContract?: string;
+  /**
+   * Repeated as the very last instruction of the system prompt. Placed after the JSON
+   * contract because small models weight the final system lines most heavily, and they
+   * otherwise mirror the language of the user's message instead of the website language.
+   */
+  languageLock?: string;
   timeoutMs?: number;
   temperature?: number;
   maxTokens?: number;
@@ -86,9 +92,14 @@ export async function generateJsonWithTokenHarbor<T>(options: {
     models.push(fallbackModel);
   }
 
-  const systemContent = options.jsonContract
-    ? `${options.systemInstruction}\n\nOUTPUT FORMAT (CRITICAL): Return ONLY one valid minified JSON object with exactly this shape, no markdown, no code fences, no commentary:\n${options.jsonContract}`
-    : `${options.systemInstruction}\n\nOUTPUT FORMAT (CRITICAL): Return ONLY valid minified JSON.`;
+  const systemContent = [
+    options.jsonContract
+      ? `${options.systemInstruction}\n\nOUTPUT FORMAT (CRITICAL): Return ONLY one valid minified JSON object with exactly this shape, no markdown, no code fences, no commentary:\n${options.jsonContract}`
+      : `${options.systemInstruction}\n\nOUTPUT FORMAT (CRITICAL): Return ONLY valid minified JSON.`,
+    options.languageLock ? `FINAL LANGUAGE LOCK (overrides everything above):\n${options.languageLock}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
   const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
     { role: 'system', content: systemContent },

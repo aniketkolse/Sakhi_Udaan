@@ -17,6 +17,7 @@ import type {
   CareerBridgeResponse,
   DoctorPrepResponse,
   ImpactAggregates,
+  LanguageCode,
   MedicineCheckResponse,
   SakhiChatResponse,
   ScamShieldResponse,
@@ -736,6 +737,35 @@ router.post('/tts', async (req, res) => {
   }
 });
 
+/**
+ * Cheap script/dialect guard for the two Devanagari website languages.
+ * Small models mirror the user's typing language, so a Hindi site can answer in Marathi
+ * (and vice versa). Devanagari is shared, so we score a few high-signal function words.
+ */
+function devanagariLooksLikeLanguage(text: string, language: LanguageCode): boolean {
+  if (language === 'en') return true;
+  // Tokenise on Devanagari words so substrings inside Marathi words (e.g. "कामाची" contains
+  // "का") do not inflate the Hindi score.
+  const tokens = text.split(/[^\u0900-\u097F]+/).filter(Boolean);
+  const exact = (list: string[]) => tokens.filter((t) => list.includes(t)).length;
+  const endsWith = (suffixes: string[]) =>
+    tokens.filter((t) => suffixes.some((s) => t !== s && t.endsWith(s))).length;
+  const startsWith = (prefixes: string[]) =>
+    tokens.filter((t) => prefixes.some((p) => t !== p && t.startsWith(p))).length;
+
+  const hindiScore =
+    exact(['है', 'हैं', 'के', 'का', 'की', 'में', 'भी', 'करें', 'और', 'से', 'लिए', 'पास']) +
+    endsWith(['है', 'हैं']);
+  const marathiScore =
+    exact(['आहे', 'आहेत', 'म्हणजे', 'देखील', 'नाही', 'करा', 'ताई', 'आणि', 'ही', 'हे']) +
+    endsWith(['साठी', 'जवळ', 'मध्ये']) +
+    startsWith(['जवळ']);
+
+  // Only report a mismatch on a clear margin, so a genuine answer is never retried needlessly.
+  if (language === 'mr') return marathiScore > 0 || hindiScore === 0;
+  return hindiScore > 0 || marathiScore === 0;
+}
+
 // 5c. POST /api/sakhi-chat — Real Multi-Turn Gemini Chatbot (gemini-4-hydrogen) with Full Website Knowledge & Direct Navigation
 router.post('/sakhi-chat', async (req, res) => {
   const parsed = SakhiChatRequestSchema.safeParse(req.body);
@@ -768,8 +798,22 @@ router.post('/sakhi-chat', async (req, res) => {
       : `\n- Set "response_mode" to "crisis_intervention" (and "urgent_red_flag": true) if the user hints at self-harm or a wrong step, "emotional_support" if she shares heavy tension/trauma/fear of consulting, or "standard_care_prep" otherwise.`;
 
   const knowledge = buildWebsiteKnowledgePrompt();
+
+  // Few-shot anchors. Small models mirror the question's language; a concrete worked example
+  // in the target language fixes that far more reliably than an instruction alone.
+  const languageFewShot =
+    language === 'hi'
+      ? `\n\nEXAMPLE (question is Marathi, answer MUST be Hindi — copy this behaviour):
+User: मला पुण्यात जवळचे सरकारी रुग्णालय सांगा.
+Assistant: {"reply":"पुणे में ससून जनरल हॉस्पिटल, पुणे रेलवे स्टेशन के पास (411001) — 24x7 मुफ़्त इमरजेंसी और मैटरनिटी। महिलाओं के लिए कमला नेहरू हॉस्पिटल, मंगलवार पेठ (411011) भी अच्छा विकल्प है।","spoken_summary":"पुणे में सरकारी अस्पताल की जानकारी मिल गई है।","suggested_actions":[{"label":"जवळचे रुग्णालय डॉक्टरांशी बोला","tab":"health"},{"label":"जवळचा नकाशा","tab":"map"}],"follow_up_prompts":["मोफत तपासणी कुठे?","PCMC के अस्पताल दिखाएं"],"response_mode":"standard_care_prep"}`
+      : language === 'mr'
+        ? `\n\nEXAMPLE (question is Hindi, answer MUST be Marathi — copy this behaviour):
+User: पुणे में सस्ती दवा की दुकान कहाँ है?
+Assistant: {"reply":"पुण्यात जन औषधी केंद्रात औषधे खूप स्वस्त मिळतात. कोथरूडच्या डी.पी. रोडवर (४११०३८) आणि पिंपरी-चिंचवडमध्येही केंद्रे आहेत.","spoken_summary":"पुण्यात स्वस्त औषधांची केंद्रे सापडली.","suggested_actions":[{"label":"जन औषधी दुकान","tab":"health"},{"label":"जवळचा नकाशा","tab":"map"}],"follow_up_prompts":["औषधाचे दर सांगा","जवळचे केंद्र दाखवा"],"response_mode":"standard_care_prep"}`
+        : '';
+
   const systemInstruction = `You are "Sakhi AI", the concise, warm voice & chat assistant inside Sakhi Udaan for women in Pune, Pimpri-Chinchwad (PCMC), and Mulshi.
-${strictLanguageRule}${emotionalSupportDirective}
+${strictLanguageRule}${emotionalSupportDirective}${languageFewShot}
 
 RULES:
 1. NEVER diagnose diseases, prescribe medicines/dosages, or output disease risk scores. Guide clinical questions to Verified Doctors or government hospitals.
@@ -786,15 +830,29 @@ ${knowledge}`;
       ? history.slice(0, -1).slice(-8)
       : history.slice(-8);
 
+  // The FINAL language lock. Written IN the target language (small models follow an
+  // instruction in the language they must answer in far more reliably than an English one)
+  // and repeated on the last user turn, because the brain otherwise mirrors the user's typing.
+  const languageLock =
+    language === 'mr'
+      ? 'वेबसाइटची भाषा मराठी आहे. वापरकर्ता हिंदी किंवा इंग्रजीत टाइप करू शकतो — ते दुर्लक्ष करा. उत्तर पूर्णपणे सोप्या मराठीत (देवनागरी) लिहा. हिंदीत उत्तर देऊ नका.'
+      : language === 'hi'
+        ? 'वेबसाइट की भाषा हिंदी है। उपयोक्ता मराठी या अंग्रेज़ी में टाइप कर सकता है — उसे अनदेखा करें। उत्तर पूरी तरह सरल हिंदी (देवनागरी) में लिखें। मराठी में उत्तर न दें।'
+        : 'The website language is English. The user may type in Hindi or Marathi — ignore that and translate. Write the entire answer in simple English only.';
+
+  const userPromptWithLanguage = `${message}\n\n[Answer language: ${languageLock}]`;
+  const systemInstructionWithLock = `${systemInstruction}\n\nFINAL LANGUAGE LOCK (overrides everything above):\n${languageLock}`;
+
   // Primary chat brain: Token Harbor (OpenAI-compatible universal gateway).
   let aiSource: 'tokenharbor' | 'gemini' = 'gemini';
   let aiResult: Record<string, unknown> | null = null;
   if (isTokenHarborConfigured()) {
     aiResult = await generateJsonWithTokenHarbor<Record<string, unknown>>({
       systemInstruction,
-      userPrompt: message,
+      userPrompt: userPromptWithLanguage,
       history: priorHistory,
       jsonContract: SAKHI_CHAT_JSON_CONTRACT,
+      languageLock,
       timeoutMs: 22000,
     });
     if (aiResult) aiSource = 'tokenharbor';
@@ -804,9 +862,9 @@ ${knowledge}`;
   if (!aiResult) {
     aiResult = await generateStructuredJson<Record<string, unknown>>({
       tier: 'reasoning',
-      systemInstruction,
+      systemInstruction: systemInstructionWithLock,
       history: priorHistory,
-      userPrompt: message,
+      userPrompt: userPromptWithLanguage,
       responseSchema: SAKHI_CHAT_GEMINI_SCHEMA,
       timeoutMs: 22000,
     });
@@ -814,12 +872,50 @@ ${knowledge}`;
   if (!aiResult) {
     aiResult = await generateStructuredJson<Record<string, unknown>>({
       tier: 'fast',
-      systemInstruction,
+      systemInstruction: systemInstructionWithLock,
       history: priorHistory,
-      userPrompt: message,
+      userPrompt: userPromptWithLanguage,
       responseSchema: SAKHI_CHAT_GEMINI_SCHEMA,
       timeoutMs: 14000,
     });
+  }
+
+  // Deterministic safety net: if the brain still answered in the wrong Devanagari language,
+  // ask once more with an even harder instruction instead of showing Marathi on a Hindi site.
+  const firstReply = aiResult && typeof aiResult.reply === 'string' ? aiResult.reply : '';
+  if (firstReply && !devanagariLooksLikeLanguage(firstReply, language)) {
+    const retryNudge =
+      language === 'mr'
+        ? 'वरील मजकूर दुसऱ्या भाषेत आहे — त्याची भाषा कॉपी करू नका. संपूर्ण उत्तर फक्त मराठीत (देवनागरी) लिहा.'
+        : language === 'hi'
+          ? 'ऊपर का पाठ किसी दूसरी भाषा में है — उसकी भाषा नकल न करें। पूरा उत्तर केवल हिंदी (देवनागरी) में लिखें।'
+          : 'The text above is in another language — do not copy its language. Write the entire answer only in English.';
+    const retryPrompt = `${message}\n\n[${retryNudge}]`;
+    let retry: Record<string, unknown> | null = null;
+    if (isTokenHarborConfigured()) {
+      retry = await generateJsonWithTokenHarbor<Record<string, unknown>>({
+        systemInstruction,
+        userPrompt: retryPrompt,
+        jsonContract: SAKHI_CHAT_JSON_CONTRACT,
+        languageLock,
+        temperature: 0.2,
+        timeoutMs: 18000,
+      });
+      if (retry) aiSource = 'tokenharbor';
+    }
+    if (!retry) {
+      retry = await generateStructuredJson<Record<string, unknown>>({
+        tier: 'fast',
+        systemInstruction: systemInstructionWithLock,
+        userPrompt: retryPrompt,
+        responseSchema: SAKHI_CHAT_GEMINI_SCHEMA,
+        timeoutMs: 14000,
+      });
+      if (retry) aiSource = 'gemini';
+    }
+    if (retry && typeof retry.reply === 'string' && retry.reply.trim().length >= 2) {
+      aiResult = retry;
+    }
   }
 
   if (aiResult && typeof aiResult.reply === 'string' && aiResult.reply.trim().length >= 2) {
